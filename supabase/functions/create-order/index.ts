@@ -13,6 +13,12 @@ Deno.serve(async (req) => {
     const { data: enrolled } = await db.from("enrolments").select("user_id").eq("user_id", user.id).maybeSingle();
     if (enrolled) return json(req, { error: "You are already enrolled" }, 409);
 
+    // Test keys accept fake payments (e.g. success@razorpay), so never let the
+    // public site use them unless ALLOW_TEST_PAYMENTS=true is set while testing.
+    if (env("RAZORPAY_KEY_ID").startsWith("rzp_test_") && Deno.env.get("ALLOW_TEST_PAYMENTS") !== "true") {
+      return json(req, { error: "Online payments are not open yet. Please use the UPI option." }, 503);
+    }
+
     const amount = coursePrice();
     const order = await razorpay("/orders", {
       method: "POST",

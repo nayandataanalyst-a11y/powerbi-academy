@@ -91,9 +91,10 @@ async function enrolView(note = '') {
   <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
-  <div class="card"><h2>Students in India</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">one-time payment</small></p>
+  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Students in India</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">one-time payment</small></p>
   <button id="pay">Pay with UPI, card or netbanking</button>
-  <p class="sub" style="font-size:13px">Processed securely by Razorpay.</p></div>
+  <p class="sub" style="font-size:13px">Processed securely by Razorpay. You get access instantly.</p></div>` : ''}
+  ${C.UPI_ID ? upiCard() : ''}
   ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
   <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
   <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
@@ -101,8 +102,33 @@ async function enrolView(note = '') {
   <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p></main>`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   $('chk').onclick = () => start();
-  $('pay').onclick = startPayment;
+  if ($('pay')) $('pay').onclick = startPayment;
+  if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
+}
+function upiLink() {
+  const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: C.UPI_AMOUNT, cu: 'INR', tn: 'Jayvani BI Academy enrolment' });
+  return 'upi://pay?' + p.toString().replace(/\+/g, '%20').replace(/%40/g, '@');
+}
+function upiCard() {
+  return `<div class="card"><h2>${C.RAZORPAY_ENABLED !== false ? 'Or pay' : 'Pay'} directly by UPI</h2>
+  <p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">Google Pay, PhonePe, Paytm or any UPI app</small></p>
+  <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+  <div id="upiqr" style="background:#fff;padding:8px;border-radius:12px;width:200px;height:200px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="UPI QR code" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
+  <div><p>UPI ID: <b id="upiid">${esc(C.UPI_ID)}</b> <button class="sec" style="padding:4px 12px;font-size:13px" id="upicp">Copy</button></p>
+  <p><a class="btn" href="${esc(upiLink())}">Open my UPI app</a> <small class="sub">(on your phone)</small></p></div></div>
+  <ol><li>Scan the QR or pay <b>${esc(C.PRICE_LABEL)}</b> to the UPI ID above.</li>
+  <li>Send the UPI transaction ID (or a screenshot) and your sign-in email <b>${esc(user.email)}</b>${C.UPI_CONTACT ? ` to <b>${esc(C.UPI_CONTACT)}</b>` : ' to your trainer'}.</li>
+  <li>Your trainer unlocks the course, usually within a few hours. Then click "I have already paid".</li></ol></div>`;
+}
+function upiQr() {
+  $('upicp').onclick = async () => { try { await navigator.clipboard.writeText(C.UPI_ID); $('upicp').textContent = 'Copied'; } catch (e) {} };
+  if (C.UPI_QR_IMAGE) return;
+  const draw = () => { const q = qrcode(0, 'M'); q.addData(upiLink()); q.make(); $('upiqr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); };
+  if (window.qrcode) return draw();
+  const s = document.createElement('script'); s.src = 'vendor/qrcode.js'; s.onload = draw;
+  s.onerror = () => { $('upiqr').textContent = 'QR unavailable. Use the UPI ID.'; };
+  document.head.appendChild(s);
 }
 function loadPayPal() {
   if (window.paypal) return Promise.resolve();
