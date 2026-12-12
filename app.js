@@ -109,10 +109,11 @@ function trainerLinks(cls = 'btn sec') {
           C.YOUTUBE_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">Subscribe on YouTube</a>`].filter(Boolean).join(' ');
 }
 function footer() {
-  if (!C.LINKEDIN_URL && !C.YOUTUBE_URL) return '';
-  return `<footer class="foot"><span>Enjoyed the session? Connect with ${esc(C.TRAINER)} and share your review:</span>
+  const policies = `<nav class="policy-links" aria-label="Policies"><a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="refund.html">Refunds</a> <a href="shipping.html">Delivery</a> <a href="contact.html">Contact us</a></nav>`;
+  const social = C.LINKEDIN_URL || C.YOUTUBE_URL ? `<span>Enjoyed the session? Connect with ${esc(C.TRAINER)} and share your review:</span>
   ${C.LINKEDIN_URL ? `<a target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">LinkedIn</a>` : ''}
-  ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}</footer>`;
+  ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}` : '';
+  return `<footer class="foot">${social}${policies}</footer>`;
 }
 function priceTag() {
   return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(cf('price_label'))}</b>${cf('regular_price_label') ? ` <s class="sub" style="font-size:16px">${esc(cf('regular_price_label'))}</s>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
@@ -238,7 +239,8 @@ async function enrolView(note = '') {
   <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
   <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
   <p><button class="sec" id="chk">I have already paid</button></p>
-  <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p></main>${footer()}`;
+  <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p>
+  <p class="sub" style="font-size:13px">By paying you agree to our <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and <a href="refund.html" target="_blank">Refund &amp; Cancellation Policy</a>. Access is delivered online (<a href="shipping.html" target="_blank">Delivery Policy</a>). Questions? <a href="contact.html" target="_blank">Contact us</a>.</p></main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   $('chk').onclick = () => start();
   if ($('pay')) $('pay').onclick = startPayment;
