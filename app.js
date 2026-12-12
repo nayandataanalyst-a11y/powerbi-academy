@@ -178,7 +178,8 @@ function upiCard() {
   return `<div class="card"><h2>${C.RAZORPAY_ENABLED !== false ? 'Or pay' : 'Pay'} directly by UPI</h2>
   <p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">Google Pay, PhonePe, Paytm or any UPI app</small></p>
   <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
-  <div id="upiqr" style="background:#fff;padding:8px;border-radius:12px;width:200px;height:200px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="UPI QR code" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
+  <div style="text-align:center"><div id="upiqr" style="background:${C.UPI_QR_IMAGE ? '#1f2023' : '#fff'};padding:${C.UPI_QR_IMAGE ? 0 : 8}px;border-radius:12px;overflow:hidden;width:220px;height:220px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="Google Pay UPI QR code for ${esc(C.UPI_ID)}" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
+  ${C.UPI_QR_IMAGE ? `<p style="margin:8px 0 0"><b>Enter ${esc(C.PRICE_LABEL)} as the amount</b></p>` : `<p class="sub" style="margin:8px 0 0;font-size:13px">Amount is filled in for you</p>`}</div>
   <div><p>UPI ID: <b id="upiid">${esc(C.UPI_ID)}</b> <button class="sec" style="padding:4px 12px;font-size:13px" id="upicp">Copy</button></p>
   <p><a class="btn" href="${esc(upiLink())}">Open my UPI app</a> <small class="sub">(on your phone)</small></p></div></div>
   <ol><li>Scan the QR or pay <b>${esc(C.PRICE_LABEL)}</b> to the UPI ID above.</li>
