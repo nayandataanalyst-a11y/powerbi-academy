@@ -552,12 +552,16 @@ function bindBatches(batches) {
 
 /* ---------- all courses ---------- */
 async function coursesView() {
-  const list = visibleCourses();
+  const list = visibleCourses(), isT = profile.role === 'trainer';
+  // Show the price on every card, for the trainer too, so they see what students see.
+  const price = c => c.price_label
+    ? `${c.regular_price_label ? `<s class="sub">${esc(c.regular_price_label)}</s> ` : ''}<b style="color:var(--yel)">${esc(c.price_label)}</b>`
+    : (isT ? '<span class="tag warn">No price set</span>' : '');
   const body = `<h1>Courses</h1><p class="sub">Choose a course to open, or see what is inside before you join.</p>
   <div class="grid">${list.map(c => {
     const mine = MYCOURSES.has(c.id) || profile.role === 'trainer';
-    return `<a class="lesson course${COURSE && c.id === COURSE.id ? ' cur' : ''}" href="#/course/${c.id}"><b>${esc(c.title)}</b>${!c.published ? '<span class="tag warn">Draft</span>' : ''}${MYCOURSES.has(c.id) ? '<span class="tag done">Enrolled</span>' : ''}
-      ${c.subtitle ? `<br><small>${esc(c.subtitle)}</small>` : ''}<p style="margin:10px 0 0">${mine ? '<span class="btn sec mini">Open</span>' : `<b style="color:var(--yel)">${esc(c.price_label || '')}</b> <span class="btn mini">View and join</span>`}</p></a>`;
+    return `<a class="lesson course${COURSE && c.id === COURSE.id ? ' cur' : ''}" href="#/course/${c.id}"><b>${esc(c.title)}</b>${!c.published ? '<span class="tag warn">Draft</span>' : ''}${MYCOURSES.has(c.id) ? '<span class="tag done">Enrolled</span>' : (isT ? '<span class="tag">Trainer access</span>' : '')}
+      ${c.subtitle ? `<br><small>${esc(c.subtitle)}</small>` : ''}<p style="margin:10px 0 0">${price(c)} ${mine ? '<span class="btn sec mini">Open</span>' : '<span class="btn mini">View and join</span>'}</p></a>`;
   }).join('') || '<p class="sub">No courses yet.</p>'}</div>`;
   if (enrolled || profile.role === 'trainer') { shell('courses', body); return; }
   $('app').innerHTML = `<header>${logo()}<nav></nav><div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
