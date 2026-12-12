@@ -1,0 +1,11 @@
+# Only the settings this repo relies on. The functions check the user's session
+# themselves, and the webhook is called by Razorpay (no Supabase session), so the
+# gateway-level JWT check is off and every function verifies its caller in code.
+[functions.create-order]
+verify_jwt = false
+
+[functions.verify-payment]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
