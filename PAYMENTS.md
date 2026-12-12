@@ -131,3 +131,16 @@ typing into the deck's text boxes, and any video or sound.
 
 `LINKEDIN_URL` and `YOUTUBE_URL` in `config.js` add a footer on every page and a
 "Connect and share your review" card on the certificate page. Set either to `""` to hide it.
+
+## Certificates with an ID and a verify page
+
+Run `supabase/migrations/20261213000000_certificates.sql` once in Supabase > SQL Editor.
+When a student opens their certificate, the server checks they finished every lesson and
+scored at least 8, then gives them a certificate ID (like `JBA-7HA9-A7S8`). The ID and a QR
+code are printed on the certificate. Anyone can check an ID at `#/verify/<ID>` without
+signing in; it shows only the name, session, score and date.
+To withdraw a certificate, set `revoked` to true for its row in the `certificates` table.
+
+Students can download the certificate as a PDF, or as a 7-second video recorded in their
+browser (MP4 in current Chrome, Edge and Safari; WebM in Firefox).
+The signature uses the Herr Von Muellerhoff font (SIL Open Font License), in `fonts/`.

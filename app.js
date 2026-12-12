@@ -20,7 +20,9 @@ async function boot() {
   });
   start();
 }
+const isVerify = () => /^#\/verify(\/|$)/.test(location.hash);
 async function start() {
+  if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
   if (!user) { profile = null; return authView(); }
   if (recovering) return newPasswordView();
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
@@ -35,12 +37,16 @@ async function start() {
   progress = new Set((lp || []).map(r => r.lesson_id));
   route();
 }
-window.addEventListener('hashchange', () => user && profile && enrolled && route());
+window.addEventListener('hashchange', () => {
+  if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
+  if (user && profile && enrolled && $('nav-home')) return route();
+  start();
+});
 
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div>
-  <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
+  <nav><a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
   <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   if ($('va')) $('va').onchange = e => {
@@ -50,6 +56,9 @@ function shell(active, body) {
   };
 }
 const SITE_NAME = () => C.SESSION_NAME || C.COURSE_NAME;
+function trainerBadge() {
+  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Your trainer &middot; Power BI Developer</small></div></div>`;
+}
 function trainerLinks(cls = 'btn sec') {
   return [C.LINKEDIN_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">Connect on LinkedIn</a>`,
           C.YOUTUBE_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">Subscribe on YouTube</a>`].filter(Boolean).join(' ');
@@ -79,7 +88,7 @@ function route() {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())} &middot; Trainer: ${esc(C.TRAINER)}</p>${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(C.PRICE_LABEL)}</b></p>` : ''}
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(C.PRICE_LABEL)}</b></p>` : ''}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
@@ -87,7 +96,8 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   ${up?'<p class="sub" style="font-size:13px">We will email you a confirmation link. You must click it before you can sign in, so please double-check your email address.</p>':''}
   <div class="err ${note && noteOk?'ok':''}" id="err">${esc(note)}</div><button type="submit">${up?'Create account':reset?'Email me a reset link':'Sign in'}</button>
   <div id="extra"></div>
-  <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p></form></div></main>${footer()}`;
+  <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p>
+  <p class="sub" style="font-size:13px;margin:0"><a href="#/verify">Verify a certificate</a></p></form></div></main>${footer()}`;
   if (prefill) $('em').value = prefill;
   $('sw').onclick = e => { e.preventDefault(); authView(up || reset ? 'in' : 'up'); };
   if ($('fg')) $('fg').onclick = e => { e.preventDefault(); authView('reset'); };
@@ -166,7 +176,7 @@ async function enrolView(note = '') {
   const { data: outline } = await sb.rpc('course_outline');
   $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div><nav></nav>
   <div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
-  <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub">${esc(C.COURSE_NAME)} &middot; Trainer: ${esc(C.TRAINER)}</p>
+  <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub" style="margin-bottom:8px">${esc(C.COURSE_NAME)}</p>${trainerBadge()}
   <div class="card"><h2>What you get in this demo session</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
@@ -559,6 +569,7 @@ function bindSlidesUpload() {
 }
 
 /* ---------- certificate ---------- */
+const SITE_URL = () => C.SITE_URL || authRedirect;
 async function certView() {
   shell('cert', '<p class="sub">Checking...</p>');
   const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null).order('score', { ascending: false }).limit(1);
@@ -569,10 +580,84 @@ async function certView() {
     main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${best && best.score >= 8 ? '&#10003;' : '&#10007;'} Score at least 8 / 10 on the quiz (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>${reviewCard()}`;
     return;
   }
-  const b = preview ? { score: 10, total: 10, finished_at: new Date().toISOString() } : best;
-  const when = new Date(b.finished_at).toLocaleDateString([], { dateStyle: 'long' });
-  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate only after completing all lessons and scoring 8/10 or more.</p>' : ''}<div class="cert" id="cert"><div class="shine"></div><div class="seal" title="Click for a surprise"><span>&#9733;</span><small>CERTIFIED</small></div><div class="c1 a1">Certificate of Completion</div><div class="c2 a2">This certifies that</div><div class="c3 a3">${esc(profile.full_name || profile.email)}</div><div class="c2 a4">has successfully completed the</div><div class="c4 a5">${esc(SITE_NAME())}</div><div class="c2 a5">${esc(C.COURSE_NAME)}</div><div class="c2 a6">with a quiz score of <b class="score" data-s="${b.score}">${b.score}</b> / ${b.total}</div><div class="c5 a7">${when}</div><div class="c6 a8"><svg class="sig" viewBox="0 0 220 50"><path d="M5 36 C20 4 30 4 36 30 S56 46 63 20 S86 4 93 30 S121 40 131 18 S161 10 171 32 S196 38 215 20"/></svg><div class="tn">${esc(C.TRAINER)}</div><div class="tl">Trainer | Power Platform Team Lead | Power BI Developer</div><div class="te">10 years of experience with a Microsoft Solutions Partner</div></div></div><p style="text-align:center"><button id="replay" class="sec">Replay animation</button> <button onclick="window.print()">Print or save as PDF</button></p>${reviewCard()}`;
-  certFx();
+  // The server checks eligibility again and hands out the certificate ID.
+  let cert = null, certErr = '';
+  if (eligible) {
+    const r = await sb.rpc('issue_certificate');
+    if (r.error) certErr = r.error.message; else cert = r.data;
+  }
+  if (!location.hash.startsWith('#/certificate')) return;
+  const b = cert || (preview ? { score: 10, total: 10, issued_at: new Date().toISOString(), full_name: profile.full_name || profile.email } : { ...best, issued_at: best.finished_at });
+  const id = cert ? cert.id : preview ? 'JBA-SAMPLE' : '';
+  const verifyUrl = cert ? SITE_URL() + '#/verify/' + cert.id : '';
+  const data = {
+    name: b.full_name || profile.full_name || profile.email, session: SITE_NAME(), course: C.COURSE_NAME, trainer: C.TRAINER,
+    score: b.score, total: b.total, date: new Date(b.issued_at || b.finished_at).toLocaleDateString('en-GB', { dateStyle: 'long' }),
+    id, verifyUrl, verifyText: cert ? SITE_URL().replace(/^https?:\/\//, '') + '#/verify' : '', sample: preview
+  };
+  const vt = CERT.videoType(), vext = vt && vt.startsWith('video/mp4') ? 'MP4' : 'WebM';
+  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate, with a real ID and QR code, only after completing all lessons and scoring 8/10 or more.</p>' : ''}
+  ${certErr ? `<div class="card err" style="color:var(--red)">Your certificate ID could not be created right now (${esc(certErr)}). You can still download the certificate, but it will not have an ID. Please try again later.</div>` : ''}
+  <div class="certwrap play" id="certwrap"><canvas id="certcv" role="img" aria-label="${esc(`Certificate of Participation. ${data.name} has taken part in and completed the ${data.session}, with a quiz score of ${data.score} out of ${data.total}. ${data.date}. Certificate ID ${id}.`)}"></canvas></div>
+  <div class="certbar"><button class="sec" id="replay">Replay animation</button>
+  <button id="dlpdf">Download PDF</button>
+  ${vt ? `<button id="dlvid">Download video (${vext})</button>` : ''}</div>
+  <p class="sub" id="certmsg" style="text-align:center;font-size:14px">${vt ? `The video is recorded live in your browser and takes about 7 seconds. Keep this tab open while it records.${vext === 'WebM' ? ' Your browser saves videos as WebM. For an MP4 file, use Chrome or Edge.' : ''}` : 'Video download needs Chrome or Edge on a computer. The PDF works everywhere.'}</p>
+  ${id && !preview ? `<p class="sub" style="text-align:center;font-size:14px">Certificate ID <b>${esc(id)}</b> &middot; anyone can check it at <a href="${esc(verifyUrl)}" target="_blank" rel="noopener">the verify page</a></p>` : ''}
+  <div id="vidbox" class="vidbox" hidden><canvas id="vidcv"></canvas></div>${reviewCard()}`;
+  const fileBase = ('Certificate-' + data.name + (id ? '-' + id : '')).replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-');
+  const player = await CERT.mount($('certcv'), data);
+  const replay = () => { player.replay(); confetti(); };
+  confetti();
+  $('replay').onclick = replay;
+  const wrap = $('certwrap');
+  wrap.onmousemove = e => {
+    const r = wrap.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    wrap.style.transform = `perspective(900px) rotateY(${x * 6}deg) rotateX(${-y * 6}deg)`;
+  };
+  wrap.onmouseleave = () => { wrap.style.transform = ''; };
+  const msg = $('certmsg');
+  $('dlpdf').onclick = async () => {
+    $('dlpdf').disabled = true;
+    try { CERT.save(await CERT.pdfBlob(data), fileBase + '.pdf'); }
+    catch (e) { msg.className = 'err'; msg.textContent = 'Could not make the PDF: ' + e.message; }
+    $('dlpdf').disabled = false;
+  };
+  if ($('dlvid')) $('dlvid').onclick = async () => {
+    const btn = $('dlvid'); btn.disabled = true; $('vidbox').hidden = false;
+    msg.className = 'sub';
+    try {
+      const v = await CERT.videoBlob(data, $('vidcv'), p => { msg.textContent = `Recording video... ${Math.round(p * 100)}%`; });
+      CERT.save(v.blob, fileBase + '.' + v.ext);
+      msg.textContent = `Done. Your ${v.ext.toUpperCase()} video has been downloaded.`;
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message; }
+    btn.disabled = false; $('vidbox').hidden = true;
+  };
+}
+
+/* ---------- public certificate check (no sign-in needed) ---------- */
+async function verifyView(id) {
+  id = (id || '').trim().toUpperCase();
+  const back = user ? '<a href="#/home">Back to the academy</a>' : '<a href="#/home">Go to the academy</a>';
+  const form = `<form id="vf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="vid" placeholder="JBA-XXXX-XXXX" value="${esc(id)}" style="flex:1;min-width:200px;margin:0" autocomplete="off"><button type="submit">Check</button></form>`;
+  const page = body => {
+    $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div><div class="who">${back}</div></header>
+    <main><h1>Verify a certificate</h1><p class="sub">Enter the certificate ID printed at the bottom of the certificate.</p><div class="card">${form}</div>${body}</main>${footer()}`;
+    $('vf').onsubmit = e => { e.preventDefault(); const v = $('vid').value.trim().toUpperCase(); if (v) location.hash = '#/verify/' + encodeURIComponent(v); };
+  };
+  if (!id) return page('');
+  page('<div class="card"><p class="sub" style="margin:0">Checking...</p></div>');
+  const { data, error } = await sb.rpc('verify_certificate', { p_id: id });
+  if (!isVerify()) return;
+  const c = data && data[0];
+  if (error) return page(`<div class="card"><p class="err" style="margin:0">Could not check right now. Please try again later.</p></div>`);
+  if (!c) return page(`<div class="card verify bad"><h2>&#10007; No certificate found</h2><p style="margin:0">There is no certificate with the ID <b>${esc(id)}</b>. Check that it was typed exactly as printed.</p></div>`);
+  if (c.revoked) return page(`<div class="card verify bad"><h2>&#10007; Certificate withdrawn</h2><p style="margin:0">Certificate <b>${esc(c.id)}</b> is no longer valid.</p></div>`);
+  page(`<div class="card verify good"><h2>&#10003; Valid certificate</h2><table>
+    <tr><th>Name</th><td>${esc(c.full_name)}</td></tr><tr><th>Certificate</th><td>Certificate of Participation</td></tr>
+    <tr><th>Session</th><td>${esc(c.session_name)}, ${esc(C.COURSE_NAME)}</td></tr><tr><th>Quiz score</th><td>${c.score} / ${c.total}</td></tr>
+    <tr><th>Issued</th><td>${new Date(c.issued_at).toLocaleDateString('en-GB', { dateStyle: 'long' })}</td></tr><tr><th>Trainer</th><td>${esc(C.TRAINER)}</td></tr>
+    <tr><th>ID</th><td>${esc(c.id)}</td></tr></table></div>`);
 }
 
 function reviewCard() {
@@ -580,27 +665,6 @@ function reviewCard() {
   return `<div class="card review"><h2>Connect and share your review</h2>
   <p>Did this demo session help you think business-first? Connect with ${esc(C.TRAINER)} on LinkedIn and share a short review of what you learned, or leave a comment on YouTube. Your feedback helps other learners find the course.</p>
   <p style="display:flex;gap:10px;flex-wrap:wrap">${trainerLinks()}</p></div>`;
-}
-function certFx() {
-  const c = $('cert'); if (!c) return;
-  c.onmousemove = e => {
-    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    c.style.transform = 'perspective(900px) rotateY(' + (x * 8) + 'deg) rotateX(' + (-y * 8) + 'deg)';
-    c.style.setProperty('--mx', ((x + .5) * 100) + '%'); c.style.setProperty('--my', ((y + .5) * 100) + '%');
-  };
-  c.onmouseleave = () => { c.style.transform = ''; };
-  const replay = () => {
-    c.classList.remove('play'); void c.offsetWidth; c.classList.add('play');
-    const sc = c.querySelector('.score');
-    if (sc) {
-      clearInterval(c._iv); const s = +sc.dataset.s; let n = 0; sc.textContent = '0';
-      setTimeout(() => { c._iv = setInterval(() => { n++; sc.textContent = n; if (n >= s) clearInterval(c._iv); }, 110); }, 1100);
-    }
-    confetti();
-  };
-  $('replay').onclick = replay;
-  c.querySelector('.seal').onclick = replay;
-  replay();
 }
 function confetti() {
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
