@@ -7,7 +7,7 @@ window.CONFIG = {
   TRAINER: "Nayan Dholakia",
   // Shown on the enrol page only. The amount actually charged is set on the server
   // (COURSE_PRICE_PAISE secret in Supabase), so keep the two in step.
-  PRICE_LABEL: "₹0 (set your price)",
+  PRICE_LABEL: "₹1,499",
   // International students pay by PayPal in USD. The client id is public by design;
   // the client secret goes only in Supabase secrets. Leave empty to hide PayPal.
   PAYPAL_CLIENT_ID: "",
