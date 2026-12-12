@@ -2,8 +2,8 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:Calibri,"Segoe UI",Arial,sans-serif;background:radial-gradient(circle at 80% 0%,#12307a 0,#071230 55%) fixed;color:#fff;min-height:100vh}
 a{color:var(--cyan)}
-header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--edge);background:#0a1a45cc;position:sticky;top:0;z-index:5;flex-wrap:wrap;gap:10px}
-header .brand{font-weight:800;font-size:20px}header .brand span{color:var(--yel)}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--edge);background:#0a1a45;box-shadow:0 4px 18px #0007;position:sticky;top:0;z-index:5;flex-wrap:wrap;gap:10px}
+header .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:#fff;text-decoration:none;white-space:nowrap}header .logo span{color:var(--yel)}header .logo img{width:34px;height:34px;border-radius:8px;flex:none}
 nav a{color:#fff;text-decoration:none;margin-right:16px;font-weight:600;padding:6px 2px;border-bottom:2px solid transparent}
 nav a.on{border-color:var(--yel)}
 .who{color:var(--grey);font-size:14px}
