@@ -209,7 +209,45 @@ async function certView() {
   }
   const b = preview ? { score: 10, total: 10, finished_at: new Date().toISOString() } : best;
   const when = new Date(b.finished_at).toLocaleDateString([], { dateStyle: 'long' });
-  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate only after completing all lessons and scoring 8/10 or more.</p>' : ''}<div class="cert"><div class="c1">Certificate of Completion</div><div class="c2">This certifies that</div><div class="c3">${esc(profile.full_name || profile.email)}</div><div class="c2">has completed the course</div><div class="c4">${esc(C.COURSE_NAME)}</div><div class="c2">with a quiz score of ${b.score} / ${b.total}</div><div class="c5">${when}</div><div class="c6">${esc(C.TRAINER)}<br><small>Power Platform Team Lead | Power BI Developer</small></div></div><p style="text-align:center"><button onclick="window.print()">Print or save as PDF</button></p>`;
+  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate only after completing all lessons and scoring 8/10 or more.</p>' : ''}<div class="cert" id="cert"><div class="shine"></div><div class="seal" title="Click for a surprise"><span>&#9733;</span><small>CERTIFIED</small></div><div class="c1 a1">Certificate of Completion</div><div class="c2 a2">This certifies that</div><div class="c3 a3">${esc(profile.full_name || profile.email)}</div><div class="c2 a4">has successfully completed the course</div><div class="c4 a5">${esc(C.COURSE_NAME)}</div><div class="c2 a6">with a quiz score of <b class="score" data-s="${b.score}">${b.score}</b> / ${b.total}</div><div class="c5 a7">${when}</div><div class="c6 a8"><svg class="sig" viewBox="0 0 220 50"><path d="M5 36 C20 4 30 4 36 30 S56 46 63 20 S86 4 93 30 S121 40 131 18 S161 10 171 32 S196 38 215 20"/></svg><div class="tn">${esc(C.TRAINER)}</div><div class="tl">Trainer | Power Platform Team Lead | Power BI Developer</div><div class="te">10 years of experience with a Microsoft Solutions Partner</div></div></div><p style="text-align:center"><button id="replay" class="sec">Replay animation</button> <button onclick="window.print()">Print or save as PDF</button></p>`;
+  certFx();
+}
+
+function certFx() {
+  const c = $('cert'); if (!c) return;
+  c.onmousemove = e => {
+    const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+    c.style.transform = 'perspective(900px) rotateY(' + (x * 8) + 'deg) rotateX(' + (-y * 8) + 'deg)';
+    c.style.setProperty('--mx', ((x + .5) * 100) + '%'); c.style.setProperty('--my', ((y + .5) * 100) + '%');
+  };
+  c.onmouseleave = () => { c.style.transform = ''; };
+  const replay = () => {
+    c.classList.remove('play'); void c.offsetWidth; c.classList.add('play');
+    const sc = c.querySelector('.score');
+    if (sc) {
+      clearInterval(c._iv); const s = +sc.dataset.s; let n = 0; sc.textContent = '0';
+      setTimeout(() => { c._iv = setInterval(() => { n++; sc.textContent = n; if (n >= s) clearInterval(c._iv); }, 110); }, 1100);
+    }
+    confetti();
+  };
+  $('replay').onclick = replay;
+  c.querySelector('.seal').onclick = replay;
+  replay();
+}
+function confetti() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const old = document.getElementById('confetti'); if (old) old.remove();
+  const cv = document.createElement('canvas'); cv.id = 'confetti';
+  cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50';
+  cv.width = innerWidth; cv.height = innerHeight; document.body.appendChild(cv);
+  const g = cv.getContext('2d'), cols = ['#f2c811', '#38c8ff', '#3ddc97', '#ff6b7a', '#ffffff'];
+  const ps = Array.from({ length: 140 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5, w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, vx: -1.5 + Math.random() * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6, vr: -.2 + Math.random() * .4, c: cols[(Math.random() * cols.length) | 0] }));
+  const t0 = performance.now();
+  (function tick(t) {
+    const el = t - t0; g.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += p.vr; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.globalAlpha = Math.max(0, 1 - el / 3500); g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); });
+    if (el < 3500 && document.getElementById('confetti') === cv) requestAnimationFrame(tick); else cv.remove();
+  })(t0);
 }
 
 boot();
