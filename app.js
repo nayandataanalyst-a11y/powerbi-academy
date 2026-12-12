@@ -1,5 +1,8 @@
 const C = window.CONFIG;
 let LESSONS = [], ALL_LESSONS = [];
+// Courses: COURSE is the one the student is looking at. Before the courses SQL is run
+// (hasCourses = false) there is just the one course, described by config.js.
+let COURSES = [], COURSE = null, MYCOURSES = new Map(), hasCourses = false;
 // Read this before the client consumes the URL: a password-reset link lands here with type=recovery.
 let recovering = /[#&]type=recovery/.test(location.hash);
 const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
@@ -30,6 +33,20 @@ const lessonNo = l => LESSONS.indexOf(l) + 1;
 // Quiz pass mark for the certificate: 80% (8 out of 10).
 const passed = a => !!a && a.total > 0 && a.score * 10 >= a.total * 8;
 const bestAttempt = rows => (rows || []).filter(a => a.total > 0).sort((x, y) => y.score / y.total - x.score / x.total)[0] || null;
+const legacyCourse = () => ({ id: 1, title: C.SESSION_NAME || C.COURSE_NAME, subtitle: 'Business problem first. Dashboard second.', description: '',
+  price_label: C.PRICE_LABEL, regular_price_label: C.REGULAR_PRICE_LABEL, offer_note: C.OFFER_NOTE, upi_amount: C.UPI_AMOUNT, published: true });
+// Adds the current course to a query or a new row, once courses exist in the database.
+const withCourse = q => hasCourses ? q.eq('course_id', COURSE.id) : q;
+const courseRow = row => hasCourses ? { ...row, course_id: COURSE.id } : row;
+const courseArg = (args = {}) => hasCourses ? { ...args, p_course: COURSE.id } : args;
+// Storage folder for the current course's files: course 1 keeps the original top-level folders.
+const coursePrefix = () => !hasCourses || COURSE.id === 1 ? '' : `courses/${COURSE.id}/`;
+const isTrainerView = () => profile && profile.role === 'trainer' && viewAs !== 'student';
+const visibleCourses = () => profile?.role === 'trainer' ? COURSES : COURSES.filter(c => c.published || MYCOURSES.has(c.id));
+function setCourse(id) {
+  COURSE = COURSES.find(c => c.id === id) || null;
+  if (COURSE) try { localStorage.setItem('course', String(COURSE.id)); } catch (e) {}
+}
 const isVerify = () => /^#\/verify(\/|$)/.test(location.hash);
 async function start() {
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
@@ -37,10 +54,25 @@ async function start() {
   if (recovering) return newPasswordView();
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   profile = p || { full_name: user.email, role: 'student', email: user.email };
-  const { data: en } = await sb.from('enrolments').select('user_id').eq('user_id', user.id).maybeSingle();
-  enrolled = !!en || profile.role === 'trainer';
+  const cs = await sb.from('courses').select('*').order('position').order('id');
+  hasCourses = !cs.error;
+  COURSES = hasCourses ? (cs.data || []) : [legacyCourse()];
+  const { data: en } = await sb.from('enrolments').select('*').eq('user_id', user.id);
+  MYCOURSES = new Map((en || []).map(e => [e.course_id ?? 1, e]));
+  // #/course/2 or #/course/2/lesson/9 switches course, then shows the rest of the address.
+  const m = location.hash.match(/^#\/course\/(\d+)(\/.*)?$/);
+  if (m) { setCourse(+m[1]); history.replaceState(null, '', '#' + (m[2] || '/home')); }
+  if (!COURSE || !COURSES.some(c => c.id === COURSE.id)) {
+    let saved = 0; try { saved = +localStorage.getItem('course'); } catch (e) {}
+    const vis = visibleCourses();
+    setCourse((vis.find(c => c.id === saved) || vis.find(c => MYCOURSES.has(c.id)) || vis[0] || COURSES[0] || {}).id);
+  }
+  if (!COURSE) { COURSES = [legacyCourse()]; hasCourses = false; COURSE = COURSES[0]; }
+  enrolled = MYCOURSES.has(COURSE.id) || profile.role === 'trainer';
+  if (location.hash === '#/courses') return coursesView();
   if (!enrolled) return enrolView();
-  const { data: ls, error: le } = await sb.from('lessons').select('*').order('id');
+  DECK = DECK && DECK.course === COURSE.id ? DECK : null;
+  const { data: ls, error: le } = await withCourse(sb.from('lessons').select('*')).order('id');
   if (le) { $('app').innerHTML = `<main><div class="card">Could not load lessons. ${esc(le.message)}</div></main>`; return; }
   setLessons(ls || []);
   const { data: lp } = await sb.from('lesson_progress').select('lesson_id');
@@ -49,14 +81,14 @@ async function start() {
 }
 window.addEventListener('hashchange', () => {
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
-  if (user && profile && enrolled && $('nav-home')) return route();
+  if (user && profile && enrolled && $('nav-home') && !/^#\/(courses|course\/)/.test(location.hash)) return route();
   start();
 });
 
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header>${logo()}
-  <nav><a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a><a href="#/editor" class="${active==='editor'?'on':''}">Editor</a>`:''}</nav>
+  <nav>${visibleCourses().length > 1 ? `<a href="#/courses" class="${active==='courses'?'on':''}" title="Switch course">Courses</a>` : ''}<a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a><a href="#/editor" class="${active==='editor'?'on':''}">Editor</a>`:''}</nav>
   <div class="who"><a href="#/notifications" class="bell${active==='notes'?' on':''}" id="bell" aria-label="Notifications" title="Notifications">&#128276;<span id="bellc" hidden></span></a> ${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   refreshBell();
@@ -67,7 +99,8 @@ function shell(active, body) {
   };
 }
 const logo = () => `<a class="logo" href="#/home" aria-label="Jayvani BI Academy home"><img src="img/icon.png" alt="" width="34" height="34"><b>Jayvani <span>BI</span> Academy</b></a>`;
-const SITE_NAME = () => C.SESSION_NAME || C.COURSE_NAME;
+const SITE_NAME = () => (COURSE && COURSE.title) || C.SESSION_NAME || C.COURSE_NAME;
+const cf = k => COURSE ? (COURSE[k] ?? '') : '';
 function trainerBadge() {
   return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Your trainer &middot; Power BI Developer</small></div></div>`;
 }
@@ -82,11 +115,13 @@ function footer() {
   ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}</footer>`;
 }
 function priceTag() {
-  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(C.PRICE_LABEL)}</b>${C.REGULAR_PRICE_LABEL ? ` <s class="sub" style="font-size:16px">${esc(C.REGULAR_PRICE_LABEL)}</s>` : ''}${C.OFFER_NOTE ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(C.OFFER_NOTE)}</span>` : ''}</p>`;
+  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(cf('price_label'))}</b>${cf('regular_price_label') ? ` <s class="sub" style="font-size:16px">${esc(cf('regular_price_label'))}</s>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
 }
 function route() {
   const h = location.hash.replace('#/', '') || 'home';
   const [page, arg] = h.split('/');
+  if (page === 'courses') return coursesView();
+  if (page === 'course') return start();
   if (page === 'lesson') return lessonView(+arg);
   if (page === 'quiz') return quizView();
   if (page === 'homework') return homeworkView();
@@ -187,11 +222,12 @@ async function callFn(name, body) {
   return data;
 }
 async function enrolView(note = '') {
-  const { data: outline } = await sb.rpc('course_outline');
+  const { data: outline } = await sb.rpc('course_outline', courseArg());
   $('app').innerHTML = `<header>${logo()}<nav></nav>
-  <div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
-  <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub" style="margin-bottom:8px">${esc(C.COURSE_NAME)}</p>${trainerBadge()}
-  <div class="card"><h2>What you get in this demo session</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
+  <div class="who">${visibleCourses().length > 1 ? '<a href="#/courses">All courses</a> &nbsp;' : ''}${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
+  <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub" style="margin-bottom:8px">${esc(cf('subtitle') || C.COURSE_NAME)}</p>${trainerBadge()}
+  ${cf('description') ? `<div class="card"><p style="margin:0;white-space:pre-line">${esc(cf('description'))}</p></div>` : ''}
+  <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
   ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Students in India</h2>${priceTag()}<p class="sub">One-time payment</p>
@@ -210,7 +246,7 @@ async function enrolView(note = '') {
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
 }
 function upiLink(prefix = 'upi://pay') {
-  const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: C.UPI_AMOUNT, cu: 'INR', tn: 'Jayvani BI Academy demo session' });
+  const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: cf('upi_amount') || C.UPI_AMOUNT, cu: 'INR', tn: SITE_NAME().slice(0, 50) });
   return prefix + '?' + p.toString().replace(/\+/g, '%20').replace(/%40/g, '@');
 }
 // A plain upi:// link opens whichever app the device picked as default (often WhatsApp,
@@ -224,7 +260,7 @@ function upiButtons() {
     ['Paytm', 'paytmmp://pay'],
     ['Other UPI app', 'upi://pay']
   ];
-  return `<p class="sub" style="margin-bottom:6px">Pay ${esc(C.PRICE_LABEL)} with:</p><p style="display:flex;flex-wrap:wrap;gap:8px">${apps.map(([n, pre], i) =>
+  return `<p class="sub" style="margin-bottom:6px">Pay ${esc(cf('price_label'))} with:</p><p style="display:flex;flex-wrap:wrap;gap:8px">${apps.map(([n, pre], i) =>
     `<a class="btn${i === 3 ? ' sec' : ''}" href="${esc(upiLink(pre))}">${n}</a>`).join('')}</p>
   <p class="sub" style="font-size:13px">If an app doesn't open, scan the QR code or copy the UPI ID instead.</p>`;
 }
@@ -233,13 +269,13 @@ function upiCard() {
   ${priceTag()}<p class="sub">Google Pay, PhonePe, Paytm or any UPI app</p>
   <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
   <div style="text-align:center"><div id="upiqr" style="background:${C.UPI_QR_IMAGE ? '#1f2023' : '#fff'};padding:${C.UPI_QR_IMAGE ? 0 : 8}px;border-radius:12px;overflow:hidden;width:220px;height:220px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="Google Pay UPI QR code for ${esc(C.UPI_ID)}" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
-  ${C.UPI_QR_IMAGE ? `<p style="margin:8px 0 0"><b>Enter ${esc(C.PRICE_LABEL)} as the amount</b></p>` : `<p class="sub" style="margin:8px 0 0;font-size:13px">Amount is filled in for you</p>`}</div>
+  ${C.UPI_QR_IMAGE ? `<p style="margin:8px 0 0"><b>Enter ${esc(cf('price_label'))} as the amount</b></p>` : `<p class="sub" style="margin:8px 0 0;font-size:13px">Amount is filled in for you</p>`}</div>
   <div><p>UPI ID: <b id="upiid">${esc(C.UPI_ID)}</b> <button class="sec" style="padding:4px 12px;font-size:13px" id="upicp">Copy</button></p>
   ${upiButtons()}</div></div>
-  <ol><li>Scan the QR or pay <b>${esc(C.PRICE_LABEL)}</b> to the UPI ID above.</li>
+  <ol><li>Scan the QR or pay <b>${esc(cf('price_label'))}</b> to the UPI ID above.</li>
   <li>Send the UPI transaction ID (or a screenshot) and your sign-in email <b>${esc(user.email)}</b>${C.UPI_CONTACT ? ` to <b>${esc(C.UPI_CONTACT)}</b>` : ' to your trainer'}.</li>
   <li>Your trainer unlocks the course, usually within a few hours. Then click "I have already paid".</li></ol>
-  ${C.UPI_WHATSAPP ? `<p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(`Hi, I paid ${C.PRICE_LABEL} by UPI for the ${SITE_NAME()}.\nAccount email: ${user.email}\nUPI transaction ID: `)}">Send payment proof on WhatsApp</a></p>` : ''}</div>`;
+  ${C.UPI_WHATSAPP ? `<p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(`Hi, I paid ${cf('price_label')} by UPI for the ${SITE_NAME()}.\nAccount email: ${user.email}\nUPI transaction ID: `)}">Send payment proof on WhatsApp</a></p>` : ''}</div>`;
 }
 function upiQr() {
   $('upicp').onclick = async () => { try { await navigator.clipboard.writeText(C.UPI_ID); $('upicp').textContent = 'Copied'; } catch (e) {} };
@@ -266,7 +302,7 @@ async function paypalButtons() {
   box.innerHTML = '';
   paypal.Buttons({
     style: { layout: 'vertical', shape: 'pill' },
-    createOrder: async () => (await callFn('paypal-create-order')).order_id,
+    createOrder: async () => (await callFn('paypal-create-order', { course_id: COURSE.id })).order_id,
     onApprove: async d => {
       er().className = 'err ok'; er().textContent = 'Payment approved. Confirming...';
       try { await callFn('paypal-capture-order', { order_id: d.orderID }); await waitForEnrolment(); }
@@ -281,10 +317,10 @@ async function startPayment() {
   er.className = 'err'; er.textContent = 'Starting payment...'; btn.disabled = true;
   try {
     if (!window.Razorpay) throw new Error('The payment window could not load. Check your connection or ad blocker and try again.');
-    const o = await callFn('create-order');
+    const o = await callFn('create-order', { course_id: COURSE.id });
     const rzp = new Razorpay({
       key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
-      name: C.COURSE_NAME, description: 'Demo session enrolment',
+      name: C.COURSE_NAME, description: SITE_NAME().slice(0, 250),
       prefill: { name: profile.full_name || '', email: user.email },
       theme: { color: '#38c8ff' },
       handler: async resp => {
@@ -300,7 +336,7 @@ async function startPayment() {
 }
 async function waitForEnrolment() {
   for (let i = 0; i < 10; i++) {
-    const { data } = await sb.from('enrolments').select('user_id').eq('user_id', user.id).maybeSingle();
+    const { data } = await withCourse(sb.from('enrolments').select('user_id').eq('user_id', user.id)).maybeSingle();
     if (data) { location.hash = '#/home'; return start(); }
     await new Promise(r => setTimeout(r, 2000));
   }
@@ -310,9 +346,9 @@ async function waitForEnrolment() {
 /* ---------- home ---------- */
 async function homeView() {
   const done = LESSONS.filter(l => progress.has(l.id)).length, pct = LESSONS.length ? Math.round(done / LESSONS.length * 100) : 0;
-  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null);
+  const { data: at } = await withCourse(sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null));
   const b = bestAttempt(at), best = b ? `${b.score} / ${b.total}` : 'not taken yet';
-  shell('home', `<h1>Welcome, ${esc((profile.full_name || '').split(' ')[0] || 'student')}</h1><p class="sub">${esc(SITE_NAME())} &middot; Business problem first. Dashboard second.</p>
+  shell('home', `<h1>Welcome, ${esc((profile.full_name || '').split(' ')[0] || 'student')}</h1><p class="sub">${esc(SITE_NAME())}${cf('subtitle') ? ' &middot; ' + esc(cf('subtitle')) : ''}</p>
   <div class="card"><b>Your progress: ${done} of ${LESSONS.length} lessons</b><div class="bar"><i style="width:${pct}%"></i></div><span class="sub">Best quiz score: ${best}</span></div>
   <div class="grid">${LESSONS.map(l => `<a class="lesson" href="#/lesson/${l.id}"><b>${lessonNo(l)}. ${esc(l.title)}</b>${progress.has(l.id)?'<span class="tag done">Done</span>':''}<br><small>${l.mins} min</small></a>`).join('')}
   <a class="lesson" href="#/slides"><b>Interactive training slides</b><br><small>Click through the full deck inside the portal</small></a>
@@ -357,9 +393,9 @@ function bindLessonFiles(root) {
 let QZ = null;
 async function quizView() {
   shell('quiz', '<p class="sub">Loading quiz...</p>');
-  const { data: qs, error } = await sb.from('questions').select('*').order('id');
+  const { data: qs, error } = await withCourse(sb.from('questions').select('*')).order('id');
   if (error || !qs?.length) { $('app').querySelector('main').innerHTML = `<div class="card">Could not load questions. ${esc(error?.message || '')}</div>`; return; }
-  const { data: aid, error: e2 } = await sb.rpc('start_attempt');
+  const { data: aid, error: e2 } = await sb.rpc('start_attempt', courseArg());
   if (e2) { $('app').querySelector('main').innerHTML = `<div class="card">Could not start the quiz. ${esc(e2.message)}</div>`; return; }
   QZ = { qs, aid, i: 0, res: {}, score: 0 };
   quizStep();
@@ -387,7 +423,7 @@ async function quizFinish() {
   const { data, error } = await sb.rpc('finish_attempt', { p_attempt: QZ.aid });
   if (error) { alert(error.message); return; }
   const s = data.score, t = data.total;
-  const m = passed({ score: s, total: t }) ? 'Excellent! You already have the consultant mindset. Ready for Power BI Desktop.' : s * 2 >= t ? 'Solid! You are starting to think business-first. Review the questions you missed.' : 'Good start! Revisit the 10-step framework (lesson 4), then try again.';
+  const m = passed({ score: s, total: t }) ? 'Excellent! You already have the consultant mindset. Ready for Power BI Desktop.' : s * 2 >= t ? 'Solid! You are starting to think business-first. Review the questions you missed.' : (COURSE.id === 1 ? 'Good start! Revisit the 10-step framework (lesson 4), then try again.' : 'Good start! Review the lessons, then try again.');
   const dots = QZ.qs.map((q, k) => `<div class="dot" style="background:${QZ.res[q.id]?.correct?'#3ddc97':'#ff6b7a'}">${k+1}</div>`).join('');
   $('app').querySelector('main').innerHTML = `<div class="card res"><div>Your score (saved)</div><div class="big">${s} / ${t}</div><div class="dots">${dots}</div><p style="font-size:20px">${m}</p>
   <button id="again">Try again</button> <a class="btn sec" href="#/home">Back to lessons</a></div>`;
@@ -395,42 +431,109 @@ async function quizFinish() {
 }
 
 /* ---------- trainer ---------- */
+let batchFilter = '';
+const reloadTrainer = () => trainerView().then(trainerSubs).then(emailSettingsCard);
 async function trainerView() {
   shell('trainer', '<p class="sub">Loading students...</p>');
-  const [p, a, l] = await Promise.all([
+  const [p, a, l, en, bt] = await Promise.all([
     sb.from('profiles').select('id,full_name,email,role,created_at').order('created_at'),
-    sb.from('attempts').select('user_id,score,total,finished_at').not('finished_at', 'is', null).order('finished_at', { ascending: false }),
-    sb.from('lesson_progress').select('user_id,lesson_id')]);
-  const en = await sb.from('enrolments').select('user_id,source');
+    withCourse(sb.from('attempts').select('user_id,score,total,finished_at').not('finished_at', 'is', null)).order('finished_at', { ascending: false }),
+    sb.from('lesson_progress').select('user_id,lesson_id'),
+    withCourse(sb.from('enrolments').select('*')),
+    hasCourses ? sb.from('batches').select('*').eq('course_id', COURSE.id).order('created_at') : Promise.resolve({ data: [] })]);
   const err = p.error || a.error || l.error || en.error;
   if (err) { $('app').querySelector('main').innerHTML = `<div class="card">${esc(err.message)}</div>`; return; }
-  const students = p.data.filter(x => x.role === 'student');
+  const batches = bt.data || [], bname = id => esc((batches.find(x => x.id === id) || {}).name || '');
+  if (batchFilter && batchFilter !== 'none' && !batches.some(x => String(x.id) === batchFilter)) batchFilter = '';
+  let students = p.data.filter(x => x.role === 'student');
+  const enr = id => en.data.find(x => x.user_id === id);
+  if (batchFilter === 'none') students = students.filter(s => enr(s.id) && !enr(s.id).batch_id);
+  else if (batchFilter) students = students.filter(s => enr(s.id) && String(enr(s.id).batch_id) === batchFilter);
+  const batchSelect = (e, uid) => !hasCourses ? '' : `<select class="bsel mini-select" data-u="${uid}"><option value="">No batch</option>${batches.map(x => `<option value="${x.id}"${e.batch_id === x.id ? ' selected' : ''}>${esc(x.name)}${x.active ? '' : ' (closed)'}</option>`).join('')}</select>`;
   const rows = students.map(s => {
     const at = a.data.filter(x => x.user_id === s.id), done = l.data.filter(x => x.user_id === s.id && LESSONS.some(y => y.id === x.lesson_id)).length;
     const best = at.length ? Math.max(...at.map(x => x.score)) : null;
-    const e = en.data.find(x => x.user_id === s.id);
+    const e = enr(s.id);
     const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
-    return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td><td>${done} / ${LESSONS.length}</td><td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
+    return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td>${hasCourses ? `<td>${e ? batchSelect(e, s.id) : '-'}</td>` : ''}<td>${done} / ${LESSONS.length}</td><td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
   }).join('');
   const name = id => esc(p.data.find(x => x.id === id)?.full_name || p.data.find(x => x.id === id)?.email || '-');
   const hist = a.data.slice(0, 30).map(x => `<tr><td>${name(x.user_id)}</td><td>${x.score} / ${x.total}</td><td>${fmt(x.finished_at)}</td></tr>`).join('');
-  $('app').querySelector('main').innerHTML = `<h1>Trainer view</h1><p class="sub">${students.length} student(s)</p>
-  <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th><th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || '<tr><td colspan="7">No students yet.</td></tr>'}</table></div>
+  const enrolledCount = p.data.filter(x => x.role === 'student' && enr(x.id)).length;
+  $('app').querySelector('main').innerHTML = `<h1>Trainer view</h1><p class="sub">${esc(SITE_NAME())} &middot; ${enrolledCount} enrolled${visibleCourses().length > 1 ? ' &middot; <a href="#/courses">switch course</a>' : ''}</p>
+  ${hasCourses ? `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 22px"><label style="margin:0">Show</label>
+    <select id="bfilter" class="mini-select"><option value="">All students</option><option value="none"${batchFilter === 'none' ? ' selected' : ''}>Enrolled, no batch</option>${batches.map(x => `<option value="${x.id}"${String(x.id) === batchFilter ? ' selected' : ''}>Batch: ${esc(x.name)}</option>`).join('')}</select>
+    <small class="sub" style="margin:0">Free access is given for this course${batchFilter && batchFilter !== 'none' ? `, straight into the batch ${bname(+batchFilter)}` : ''}.</small></div>` : ''}
+  <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th>${hasCourses ? '<th>Batch</th>' : ''}<th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || `<tr><td colspan="8">No students${batchFilter ? ' in this view' : ' yet'}.</td></tr>`}</table><div class="err" id="terr"></div></div>
+  ${hasCourses ? batchesCard(batches) : ''}
   <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>
-  <div class="card"><h2>Course content</h2><p class="sub" style="margin-bottom:10px">Add or change lessons, quiz questions and slides in the editor.</p><a class="btn" href="#/editor">Open the editor</a></div>`;
+  <div class="card"><h2>Course content</h2><p class="sub" style="margin-bottom:10px">Add or change lessons, quiz questions, slides and courses in the editor.</p><a class="btn" href="#/editor">Open the editor</a></div>`;
+  if ($('bfilter')) $('bfilter').onchange = e => { batchFilter = e.target.value; reloadTrainer(); };
+  document.querySelectorAll('.bsel').forEach(x => x.onchange = async () => {
+    const { error } = await sb.rpc('set_enrolment_batch', { p_user: x.dataset.u, p_course: COURSE.id, p_batch: x.value ? +x.value : null });
+    if (error) { $('terr').textContent = error.message; return; }
+    $('terr').className = 'err ok'; $('terr').textContent = 'Batch saved.';
+  });
   document.querySelectorAll('.gv').forEach(x => x.onclick = async ev => {
     ev.preventDefault();
-    const r = await sb.from('enrolments').insert({ user_id: x.dataset.u, source: 'manual' });
+    const row = courseRow({ user_id: x.dataset.u, source: 'manual' });
+    if (hasCourses && batchFilter && batchFilter !== 'none') row.batch_id = +batchFilter;
+    const r = await sb.from('enrolments').insert(row);
     if (r.error) return alert(r.error.message);
-    trainerView().then(trainerSubs).then(emailSettingsCard);
+    reloadTrainer();
   });
   document.querySelectorAll('.rv').forEach(x => x.onclick = async ev => {
     ev.preventDefault();
-    if (!confirm('Remove free access for this student?')) return;
-    const r = await sb.from('enrolments').delete().eq('user_id', x.dataset.u).eq('source', 'manual');
+    if (!confirm(`Remove free access to ${SITE_NAME()} for this student?`)) return;
+    const r = await withCourse(sb.from('enrolments').delete().eq('user_id', x.dataset.u).eq('source', 'manual'));
     if (r.error) return alert(r.error.message);
-    trainerView().then(trainerSubs).then(emailSettingsCard);
+    reloadTrainer();
   });
+  bindBatches(batches);
+}
+function batchesCard(batches) {
+  return `<div class="card"><h2>Batches</h2><p class="sub" style="margin-bottom:10px">Group the students of this course, for example by start date. Pick a batch for each student in the table above.</p>
+  ${batches.length ? `<table>${batches.map(b => `<tr><td><b>${esc(b.name)}</b>${b.starts_on ? `<br><small class="sub">Starts ${new Date(b.starts_on + 'T00:00').toLocaleDateString('en-GB', { dateStyle: 'medium' })}</small>` : ''}</td>
+    <td>${b.active ? '<span class="tag done">Open</span>' : '<span class="tag">Closed</span>'}</td><td style="white-space:nowrap"><a href="#" class="btog" data-b="${b.id}">${b.active ? 'Close' : 'Reopen'}</a> &middot; <a href="#" class="bdel" data-b="${b.id}">Delete</a></td></tr>`).join('')}</table>` : ''}
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:10px"><div style="flex:2;min-width:200px"><label>New batch name</label><input id="bnm" maxlength="80" placeholder="e.g. January 2027 weekend"></div>
+  <div style="flex:1;min-width:150px"><label>Start date (optional)</label><input id="bst" type="date"></div><button id="badd" style="margin-bottom:12px">Add batch</button></div><div class="err" id="berr"></div></div>`;
+}
+function bindBatches(batches) {
+  if (!$('badd')) return;
+  $('badd').onclick = async () => {
+    const nm = $('bnm').value.trim(), er = $('berr');
+    if (!nm) { er.textContent = 'Give the batch a name.'; return; }
+    const { error } = await sb.from('batches').insert({ course_id: COURSE.id, name: nm, starts_on: $('bst').value || null });
+    if (error) { er.textContent = error.message; return; }
+    reloadTrainer();
+  };
+  document.querySelectorAll('.btog').forEach(a => a.onclick = async e => {
+    e.preventDefault(); const b = batches.find(x => x.id === +a.dataset.b);
+    const { error } = await sb.from('batches').update({ active: !b.active }).eq('id', b.id);
+    if (error) return alert(error.message);
+    reloadTrainer();
+  });
+  document.querySelectorAll('.bdel').forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    if (!confirm('Delete this batch? Its students stay enrolled, just without a batch.')) return;
+    const { error } = await sb.from('batches').delete().eq('id', +a.dataset.b);
+    if (error) return alert(error.message);
+    reloadTrainer();
+  });
+}
+
+/* ---------- all courses ---------- */
+async function coursesView() {
+  const list = visibleCourses();
+  const body = `<h1>Courses</h1><p class="sub">Choose a course to open, or see what is inside before you join.</p>
+  <div class="grid">${list.map(c => {
+    const mine = MYCOURSES.has(c.id) || profile.role === 'trainer';
+    return `<a class="lesson course${COURSE && c.id === COURSE.id ? ' cur' : ''}" href="#/course/${c.id}"><b>${esc(c.title)}</b>${!c.published ? '<span class="tag warn">Draft</span>' : ''}${MYCOURSES.has(c.id) ? '<span class="tag done">Enrolled</span>' : ''}
+      ${c.subtitle ? `<br><small>${esc(c.subtitle)}</small>` : ''}<p style="margin:10px 0 0">${mine ? '<span class="btn sec mini">Open</span>' : `<b style="color:var(--yel)">${esc(c.price_label || '')}</b> <span class="btn mini">View and join</span>`}</p></a>`;
+  }).join('') || '<p class="sub">No courses yet.</p>'}</div>`;
+  if (enrolled || profile.role === 'trainer') { shell('courses', body); return; }
+  $('app').innerHTML = `<header>${logo()}<nav></nav><div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
+  $('out').onclick = async () => { await sb.auth.signOut(); };
 }
 
 /* ---------- homework ---------- */
@@ -444,7 +547,7 @@ function bindDownloads() {
 }
 async function homeworkView() {
   shell('homework', '<p class="sub">Loading...</p>');
-  const { data: subs } = await sb.from('submissions').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+  const { data: subs } = await withCourse(sb.from('submissions').select('*').eq('user_id', user.id)).order('created_at', { ascending: false });
   const rows = (subs || []).map(s => `<div class="sub-item"><div class="row" style="margin:0;align-items:center"><span><b>${esc(s.file_name)}</b> ${reviewTag(s)}<br><small class="sub">Uploaded ${fmt(s.created_at)}${s.note ? ' &middot; your note: ' + esc(s.note) : ''}</small></span>
     <a href="#" class="dl btn sec" style="padding:6px 16px;font-size:14px" data-p="${esc(s.file_path)}">Download</a></div>
     ${s.review_status ? `<div class="fb"><b>Trainer feedback${s.grade ? ' &middot; Grade: ' + esc(s.grade) : ''}</b><br>${s.feedback ? nl2br(s.feedback) : '<span class="sub">No comments.</span>'}<br><small class="sub">Reviewed ${fmt(s.reviewed_at)}</small></div>` : ''}</div>`).join('');
@@ -461,7 +564,7 @@ async function homeworkView() {
     const path = user.id + '/' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
     const up = await sb.storage.from('homework').upload(path, f);
     if (up.error) { er.textContent = up.error.message; $('hup').disabled = false; return; }
-    const ins = await sb.from('submissions').insert({ user_id: user.id, file_path: path, file_name: f.name, note: $('hn').value.trim() });
+    const ins = await sb.from('submissions').insert(courseRow({ user_id: user.id, file_path: path, file_name: f.name, note: $('hn').value.trim() }));
     if (ins.error) { er.textContent = ins.error.message; $('hup').disabled = false; return; }
     homeworkView();
   };
@@ -473,7 +576,7 @@ function reviewTag(s) {
   return '<span class="tag">Waiting for review</span>';
 }
 async function trainerSubs() {
-  const [s, p] = await Promise.all([sb.from('submissions').select('*').order('created_at', { ascending: false }).limit(100), sb.from('profiles').select('id,full_name,email')]);
+  const [s, p] = await Promise.all([withCourse(sb.from('submissions').select('*')).order('created_at', { ascending: false }).limit(100), sb.from('profiles').select('id,full_name,email')]);
   if (s.error || !location.hash.startsWith('#/trainer')) return;
   const nm = id => { const x = (p.data || []).find(y => y.id === id); return esc(x ? (x.full_name || x.email) : '-'); };
   const waiting = s.data.filter(x => !x.review_status).length;
@@ -506,11 +609,12 @@ async function trainerSubs() {
 // "-full" image; a reveal copies just that region of the full image on top.
 // Images are fetched with short-lived signed URLs, so there is no file to download, but
 // anyone can still take a screenshot of what is on screen.
-const SLIDE_DIR = 'slides/';
+const slideDir = () => coursePrefix() + 'slides/';
 let DECK = null;
 const pad2 = n => String(n).padStart(2, '0');
 async function loadDeck(force) {
-  if (DECK && !force && Date.now() - DECK.at < 50 * 60 * 1000) return DECK;
+  if (DECK && !force && DECK.course === COURSE.id && Date.now() - DECK.at < 50 * 60 * 1000) return DECK;
+  const SLIDE_DIR = slideDir();
   const { data: blob, error } = await sb.storage.from('course-files').download(SLIDE_DIR + 'manifest.json');
   if (error) throw new Error(/not.?found|404|Object/i.test(error.message || '') ? 'missing' : error.message);
   const man = JSON.parse(await blob.text());
@@ -519,7 +623,7 @@ async function loadDeck(force) {
   const { data: urls, error: e2 } = await sb.storage.from('course-files').createSignedUrls(paths.filter(Boolean), 3600);
   if (e2) throw new Error(e2.message);
   const u = Object.fromEntries(urls.map(x => [x.path, x.signedUrl]));
-  DECK = { at: Date.now(), man, base: i => u[paths[i * 2]], full: i => u[paths[i * 2 + 1]] };
+  DECK = { at: Date.now(), course: COURSE.id, man, base: i => u[paths[i * 2]], full: i => u[paths[i * 2 + 1]] };
   return DECK;
 }
 function watermark() {
@@ -644,7 +748,7 @@ function bindSlidesUpload() {
       const u = uploads[k];
       try {
         const body = await u.get();
-        const r = await sb.storage.from('course-files').upload(SLIDE_DIR + u.name, body, { upsert: true, contentType: u.type });
+        const r = await sb.storage.from('course-files').upload(slideDir() + u.name, body, { upsert: true, contentType: u.type });
         if (r.error) throw new Error(r.error.message);
       } catch (e) { er.className = 'err'; er.textContent = `${u.name}: ${e.message}`; $('sup').disabled = false; return; }
     }
@@ -656,7 +760,7 @@ function bindSlidesUpload() {
 const SITE_URL = () => C.SITE_URL || authRedirect;
 async function certView() {
   shell('cert', '<p class="sub">Checking...</p>');
-  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null);
+  const { data: at } = await withCourse(sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null));
   const best = bestAttempt(at), done = LESSONS.filter(l => progress.has(l.id)).length;
   const main = $('app').querySelector('main');
   const eligible = passed(best) && done === LESSONS.length, preview = !eligible && profile.role === 'trainer';
@@ -667,7 +771,7 @@ async function certView() {
   // The server checks eligibility again and hands out the certificate ID.
   let cert = null, certErr = '';
   if (eligible) {
-    const r = await sb.rpc('issue_certificate');
+    const r = await sb.rpc('issue_certificate', courseArg());
     if (r.error) certErr = r.error.message; else cert = r.data;
   }
   if (!location.hash.startsWith('#/certificate')) return;

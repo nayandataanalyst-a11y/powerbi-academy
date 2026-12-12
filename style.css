@@ -4,7 +4,7 @@ body{margin:0;font-family:Calibri,"Segoe UI",Arial,sans-serif;background:radial-
 a{color:var(--cyan)}
 header{display:flex;justify-content:space-between;align-items:center;padding:14px 24px;border-bottom:1px solid var(--edge);background:#0a1a45;box-shadow:0 4px 18px #0007;position:sticky;top:0;z-index:5;flex-wrap:wrap;gap:10px}
 header .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:#fff;text-decoration:none;white-space:nowrap}header .logo span{color:var(--yel)}header .logo img{width:34px;height:34px;border-radius:8px;flex:none}
-nav a{color:#fff;text-decoration:none;margin-right:16px;font-weight:600;padding:6px 2px;border-bottom:2px solid transparent}
+nav a{color:#fff;text-decoration:none;margin-right:14px;font-weight:600;padding:6px 2px;border-bottom:2px solid transparent}
 nav a.on{border-color:var(--yel)}
 .who{color:var(--grey);font-size:14px}
 main{max-width:920px;margin:0 auto;padding:24px}
@@ -108,3 +108,8 @@ label.check input{width:auto;margin:0;accent-color:var(--yel)}
 .note:last-child{border-bottom:0}.note:hover{background:#14307a}
 .note.unread{background:#14307a;border-left:4px solid var(--yel)}
 .note .ni{font-size:22px;line-height:1.2}.note .nb{color:var(--grey);font-size:15px}
+
+/* courses and batches */
+select.mini-select{width:auto;padding:6px 10px;font-size:14px;margin:0;border-radius:10px;border:2px solid var(--edge);background:#0b1b4a;color:#fff;font-family:inherit}
+.lesson.course.cur{border-color:var(--yel)}
+.lesson.course .btn{pointer-events:none}

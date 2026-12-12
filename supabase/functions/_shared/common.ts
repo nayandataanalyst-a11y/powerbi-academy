@@ -60,6 +60,29 @@ export async function razorpay(path: string, init: RequestInit = {}): Promise<an
   return body;
 }
 
+// Reads the course a buyer picked. Only published courses can be bought.
+export async function loadCourse(db: SupabaseClient, req: Request): Promise<any | null> {
+  let id = 1;
+  try { const b = await req.clone().json(); if (b && b.course_id !== undefined) id = Number(b.course_id); } catch { /* no body: course 1 */ }
+  if (!Number.isInteger(id) || id < 1) return null;
+  const { data } = await db.from("courses").select("id,title,published,price_paise,price_usd").eq("id", id).maybeSingle();
+  return data && data.published ? data : null;
+}
+
+// Price in paise: the course's own price, or the COURSE_PRICE_PAISE secret for course 1.
+export function coursePriceFor(course: any): number {
+  if (course?.price_paise) return course.price_paise;
+  if (course?.id === 1) return coursePrice();
+  throw new Error(`Course ${course?.id} has no INR price`);
+}
+
+// USD price for PayPal: the course's own price, or the PAYPAL_PRICE_USD secret for course 1.
+export function paypalPriceFor(course: any): { value: string; cents: number } {
+  if (course?.price_usd) { const cents = Math.round(Number(course.price_usd) * 100); return { value: (cents / 100).toFixed(2), cents }; }
+  if (course?.id === 1) return paypalPrice();
+  throw new Error(`Course ${course?.id} has no USD price`);
+}
+
 export function coursePrice(): number {
   const paise = Number(env("COURSE_PRICE_PAISE"));
   if (!Number.isInteger(paise) || paise < 100) throw new Error("COURSE_PRICE_PAISE must be a whole number of paise, at least 100");
@@ -114,7 +137,8 @@ export async function markPaid(
     if (e1) throw e1;
   }
   const { error: e2 } = await db.from("enrolments")
-    .upsert({ user_id: order.user_id, source: order.provider, order_id: orderId }, { onConflict: "user_id", ignoreDuplicates: true });
+    .upsert({ user_id: order.user_id, course_id: order.course_id ?? 1, source: order.provider, order_id: orderId },
+            { onConflict: "user_id,course_id", ignoreDuplicates: true });
   if (e2) throw e2;
   return { ok: true };
 }

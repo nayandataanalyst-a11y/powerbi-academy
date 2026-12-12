@@ -144,3 +144,16 @@ To withdraw a certificate, set `revoked` to true for its row in the `certificate
 Students can download the certificate as a PDF, or as a 7-second video recorded in their
 browser (MP4 in current Chrome, Edge and Safari; WebM in Firefox).
 The signature uses the Herr Von Muellerhoff font (SIL Open Font License), in `fonts/`.
+
+## Multiple courses
+
+Each course has its own price, set by the trainer in **Editor > All courses > Settings**:
+the price label and UPI amount shown to students, the Razorpay price in rupees
+(`courses.price_paise`) and an optional PayPal price in US$ (`courses.price_usd`).
+For course 1, an empty Razorpay or PayPal price falls back to the `COURSE_PRICE_PAISE`
+and `PAYPAL_PRICE_USD` secrets. The browser sends only the course id. The price is always
+read on the server.
+
+After running `20261218000000_courses_batches.sql`, redeploy the payment functions before
+switching Razorpay or PayPal on, because enrolments are now one row per student per course:
+`supabase functions deploy create-order verify-payment razorpay-webhook paypal-create-order paypal-capture-order paypal-webhook`
