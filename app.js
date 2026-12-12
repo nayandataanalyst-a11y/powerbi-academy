@@ -1,5 +1,5 @@
 const C = window.CONFIG;
-let LESSONS = [];
+let LESSONS = [], ALL_LESSONS = [];
 // Read this before the client consumes the URL: a password-reset link lands here with type=recovery.
 let recovering = /[#&]type=recovery/.test(location.hash);
 const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
@@ -20,6 +20,16 @@ async function boot() {
   });
   start();
 }
+// Lessons are shown in the trainer's chosen order. Drafts (published = false) reach only
+// the trainer, and only the editor shows them.
+function setLessons(ls) {
+  ALL_LESSONS = [...ls].sort((a, b) => (a.position ?? a.id) - (b.position ?? b.id) || a.id - b.id);
+  LESSONS = ALL_LESSONS.filter(l => l.published !== false);
+}
+const lessonNo = l => LESSONS.indexOf(l) + 1;
+// Quiz pass mark for the certificate: 80% (8 out of 10).
+const passed = a => !!a && a.total > 0 && a.score * 10 >= a.total * 8;
+const bestAttempt = rows => (rows || []).filter(a => a.total > 0).sort((x, y) => y.score / y.total - x.score / x.total)[0] || null;
 const isVerify = () => /^#\/verify(\/|$)/.test(location.hash);
 async function start() {
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
@@ -30,9 +40,9 @@ async function start() {
   const { data: en } = await sb.from('enrolments').select('user_id').eq('user_id', user.id).maybeSingle();
   enrolled = !!en || profile.role === 'trainer';
   if (!enrolled) return enrolView();
-  const { data: ls, error: le } = await sb.from('lessons').select('id,title,mins,html').order('id');
+  const { data: ls, error: le } = await sb.from('lessons').select('*').order('id');
   if (le) { $('app').innerHTML = `<main><div class="card">Could not load lessons. ${esc(le.message)}</div></main>`; return; }
-  LESSONS = ls || [];
+  setLessons(ls || []);
   const { data: lp } = await sb.from('lesson_progress').select('lesson_id');
   progress = new Set((lp || []).map(r => r.lesson_id));
   route();
@@ -46,7 +56,7 @@ window.addEventListener('hashchange', () => {
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header>${logo()}
-  <nav><a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
+  <nav><a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a><a href="#/editor" class="${active==='editor'?'on':''}">Editor</a>`:''}</nav>
   <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   if ($('va')) $('va').onchange = e => {
@@ -82,6 +92,7 @@ function route() {
   if (page === 'certificate') return certView();
   if (page === 'slides') return slidesView(+arg || 1);
   if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs);
+  if (page === 'editor' && profile.role === 'trainer' && viewAs !== 'student') return editorRoute(arg, h.split('/')[2]);
   return homeView();
 }
 
@@ -296,36 +307,47 @@ async function waitForEnrolment() {
 
 /* ---------- home ---------- */
 async function homeView() {
-  const done = LESSONS.filter(l => progress.has(l.id)).length, pct = Math.round(done / LESSONS.length * 100);
-  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null).order('score', { ascending: false }).limit(1);
-  const best = at && at[0] ? `${at[0].score} / ${at[0].total}` : 'not taken yet';
+  const done = LESSONS.filter(l => progress.has(l.id)).length, pct = LESSONS.length ? Math.round(done / LESSONS.length * 100) : 0;
+  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null);
+  const b = bestAttempt(at), best = b ? `${b.score} / ${b.total}` : 'not taken yet';
   shell('home', `<h1>Welcome, ${esc((profile.full_name || '').split(' ')[0] || 'student')}</h1><p class="sub">${esc(SITE_NAME())} &middot; Business problem first. Dashboard second.</p>
   <div class="card"><b>Your progress: ${done} of ${LESSONS.length} lessons</b><div class="bar"><i style="width:${pct}%"></i></div><span class="sub">Best quiz score: ${best}</span></div>
-  <div class="grid">${LESSONS.map(l => `<a class="lesson" href="#/lesson/${l.id}"><b>${l.id}. ${esc(l.title)}</b>${progress.has(l.id)?'<span class="tag done">Done</span>':''}<br><small>${l.mins} min</small></a>`).join('')}
+  <div class="grid">${LESSONS.map(l => `<a class="lesson" href="#/lesson/${l.id}"><b>${lessonNo(l)}. ${esc(l.title)}</b>${progress.has(l.id)?'<span class="tag done">Done</span>':''}<br><small>${l.mins} min</small></a>`).join('')}
   <a class="lesson" href="#/slides"><b>Interactive training slides</b><br><small>Click through the full deck inside the portal</small></a>
-  <a class="lesson" href="#/quiz"><b>Final quiz</b><br><small>10 questions &middot; instant feedback &middot; score saved</small></a></div>`);
+  <a class="lesson" href="#/quiz"><b>Final quiz</b><br><small>Instant feedback &middot; score saved</small></a></div>`);
 }
 
 /* ---------- lesson ---------- */
 function lessonView(id) {
   const l = LESSONS.find(x => x.id === id); if (!l) return homeView();
   const idx = LESSONS.indexOf(l), prev = LESSONS[idx - 1], next = LESSONS[idx + 1], done = progress.has(id);
-  shell('home', `<p><a href="#/home">&lsaquo; All lessons</a></p><div class="card lesson-body"><h1>${l.id}. ${esc(l.title)}</h1><p class="sub">${l.mins} minutes</p>${l.html}
+  shell('home', `<p><a href="#/home">&lsaquo; All lessons</a></p><div class="card lesson-body"><h1>${lessonNo(l)}. ${esc(l.title)}</h1><p class="sub">${l.mins} minutes</p>${l.html}
   <div class="row"><span>${prev?`<a class="btn sec" href="#/lesson/${prev.id}">&lsaquo; Previous</a>`:''}</span>
   <button id="mark" ${done?'class="sec"':''}>${done?'Completed (undo)':'Mark as completed'}</button>
   <span>${next?`<a class="btn" href="#/lesson/${next.id}">Next &rsaquo;</a>`:`<a class="btn" href="#/quiz">Take the quiz</a>`}</span></div></div>`);
-  document.querySelectorAll('.lesson-body a[data-file]').forEach(a => a.onclick = async e => {
-    e.preventDefault();
-    const { data, error } = await sb.storage.from('course-files').createSignedUrl(a.dataset.file, 300);
-    if (error) return alert(error.message);
-    window.open(data.signedUrl, '_blank');
-  });
+  bindLessonFiles(document.querySelector('.lesson-body'));
   $('mark').onclick = async () => {
     $('mark').disabled = true;
     const r = done ? await sb.from('lesson_progress').delete().eq('user_id', user.id).eq('lesson_id', id)
                    : await sb.from('lesson_progress').insert({ user_id: user.id, lesson_id: id });
     if (!r.error || r.error.code === '23505') { done ? progress.delete(id) : progress.add(id); lessonView(id); } else { alert(r.error.message); $('mark').disabled = false; }
   };
+}
+
+// Files and images the trainer attached in the editor live in the private course-files
+// bucket. Links open with a short-lived signed URL; images get one when the page shows.
+function bindLessonFiles(root) {
+  if (!root) return;
+  root.querySelectorAll('a[data-file]').forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    const { data, error } = await sb.storage.from('course-files').createSignedUrl(a.dataset.file, 300);
+    if (error) return alert(error.message);
+    window.open(data.signedUrl, '_blank');
+  });
+  const imgs = [...root.querySelectorAll('img[data-file]')];
+  if (imgs.length) sb.storage.from('course-files').createSignedUrls(imgs.map(x => x.dataset.file), 3600).then(({ data }) => {
+    (data || []).forEach((u, k) => { if (u.signedUrl) imgs[k].src = u.signedUrl; });
+  });
 }
 
 /* ---------- quiz ---------- */
@@ -362,7 +384,7 @@ async function quizFinish() {
   const { data, error } = await sb.rpc('finish_attempt', { p_attempt: QZ.aid });
   if (error) { alert(error.message); return; }
   const s = data.score, t = data.total;
-  const m = s >= 8 ? 'Excellent! You already have the consultant mindset. Ready for Power BI Desktop.' : s >= 5 ? 'Solid! You are starting to think business-first. Review the questions you missed.' : 'Good start! Revisit the 10-step framework (lesson 4), then try again.';
+  const m = passed({ score: s, total: t }) ? 'Excellent! You already have the consultant mindset. Ready for Power BI Desktop.' : s * 2 >= t ? 'Solid! You are starting to think business-first. Review the questions you missed.' : 'Good start! Revisit the 10-step framework (lesson 4), then try again.';
   const dots = QZ.qs.map((q, k) => `<div class="dot" style="background:${QZ.res[q.id]?.correct?'#3ddc97':'#ff6b7a'}">${k+1}</div>`).join('');
   $('app').querySelector('main').innerHTML = `<div class="card res"><div>Your score (saved)</div><div class="big">${s} / ${t}</div><div class="dots">${dots}</div><p style="font-size:20px">${m}</p>
   <button id="again">Try again</button> <a class="btn sec" href="#/home">Back to lessons</a></div>`;
@@ -381,7 +403,7 @@ async function trainerView() {
   if (err) { $('app').querySelector('main').innerHTML = `<div class="card">${esc(err.message)}</div>`; return; }
   const students = p.data.filter(x => x.role === 'student');
   const rows = students.map(s => {
-    const at = a.data.filter(x => x.user_id === s.id), done = l.data.filter(x => x.user_id === s.id).length;
+    const at = a.data.filter(x => x.user_id === s.id), done = l.data.filter(x => x.user_id === s.id && LESSONS.some(y => y.id === x.lesson_id)).length;
     const best = at.length ? Math.max(...at.map(x => x.score)) : null;
     const e = en.data.find(x => x.user_id === s.id);
     const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
@@ -391,8 +413,8 @@ async function trainerView() {
   const hist = a.data.slice(0, 30).map(x => `<tr><td>${name(x.user_id)}</td><td>${x.score} / ${x.total}</td><td>${fmt(x.finished_at)}</td></tr>`).join('');
   $('app').querySelector('main').innerHTML = `<h1>Trainer view</h1><p class="sub">${students.length} student(s)</p>
   <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th><th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || '<tr><td colspan="7">No students yet.</td></tr>'}</table></div>
-  <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>${slidesUploadCard()}`;
-  bindSlidesUpload();
+  <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>
+  <div class="card"><h2>Course content</h2><p class="sub" style="margin-bottom:10px">Add or change lessons, quiz questions and slides in the editor.</p><a class="btn" href="#/editor">Open the editor</a></div>`;
   document.querySelectorAll('.gv').forEach(x => x.onclick = async ev => {
     ev.preventDefault();
     const r = await sb.from('enrolments').insert({ user_id: x.dataset.u, source: 'manual' });
@@ -489,8 +511,9 @@ async function loadDeck(force) {
   const { data: blob, error } = await sb.storage.from('course-files').download(SLIDE_DIR + 'manifest.json');
   if (error) throw new Error(/not.?found|404|Object/i.test(error.message || '') ? 'missing' : error.message);
   const man = JSON.parse(await blob.text());
-  const paths = man.slides.flatMap((_, i) => [SLIDE_DIR + `slide-${pad2(i + 1)}.webp`, SLIDE_DIR + `slide-${pad2(i + 1)}-full.webp`]);
-  const { data: urls, error: e2 } = await sb.storage.from('course-files').createSignedUrls(paths, 3600);
+  // Plain image decks (made in the editor) have no "-full" images, because they have no reveals.
+  const paths = man.slides.flatMap((_, i) => [SLIDE_DIR + `slide-${pad2(i + 1)}.webp`, man.full === false ? null : SLIDE_DIR + `slide-${pad2(i + 1)}-full.webp`]);
+  const { data: urls, error: e2 } = await sb.storage.from('course-files').createSignedUrls(paths.filter(Boolean), 3600);
   if (e2) throw new Error(e2.message);
   const u = Object.fromEntries(urls.map(x => [x.path, x.signedUrl]));
   DECK = { at: Date.now(), man, base: i => u[paths[i * 2]], full: i => u[paths[i * 2 + 1]] };
@@ -571,27 +594,58 @@ async function slidesView(n) {
 /* trainer: upload the slide images and manifest.json produced from the PPTX */
 function slidesUploadCard() {
   return `<div class="card"><h2>Course slides</h2>
-  <p class="sub" style="margin-bottom:10px">Select <b>all</b> files from the <b>slides</b> folder (the .webp images and manifest.json) and click Upload. Uploading again replaces the old slides.</p>
-  <input type="file" id="sfiles" multiple accept=".webp,.png,.jpg,.json">
+  <p class="sub" style="margin-bottom:10px"><b>Easiest:</b> in PowerPoint choose <b>File &gt; Export &gt; PNG</b> (all slides), then select all the exported images here. They are shown in name order (Slide1, Slide2, ...).<br>
+  <b>Interactive deck:</b> select every file from the converted <b>slides</b> folder, including manifest.json, to keep the clickable buttons and reveals.<br>Uploading again replaces the old slides.</p>
+  <input type="file" id="sfiles" multiple accept=".webp,.png,.jpg,.jpeg,.json">
   <button id="sup">Upload slides</button> <a class="btn sec" href="#/slides">Open slides</a><div class="err" id="serr"></div></div>`;
 }
+// Plain images are resized to at most 1920 px wide and saved as WebP so they load fast.
+function toWebp(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1920 / img.naturalWidth), cv = document.createElement('canvas');
+      cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      cv.toBlob(b => b ? ok(b) : bad(new Error('Could not read ' + file.name)), 'image/webp', 0.86);
+    };
+    img.onerror = () => bad(new Error(`"${file.name}" is not an image`));
+    img.src = url;
+  });
+}
+const natural = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 function bindSlidesUpload() {
   if (!$('sup')) return;
   $('sup').onclick = async () => {
     const files = [...$('sfiles').files], er = $('serr'); er.className = 'err';
-    if (!files.some(f => f.name === 'manifest.json')) { er.textContent = 'manifest.json is missing. Select every file in the slides folder.'; return; }
-    const bad = files.find(f => !/^(slide-\d{2}(-full)?\.(webp|png|jpg)|manifest\.json)$/.test(f.name));
-    if (bad) { er.textContent = `"${bad.name}" is not a slide file. Select only the files from the slides folder.`; return; }
-    $('sup').disabled = true;
-    // images first, manifest last, so students never see a manifest without its images
-    files.sort((a, b) => (a.name === 'manifest.json') - (b.name === 'manifest.json'));
-    for (let k = 0; k < files.length; k++) {
-      er.className = 'err ok'; er.textContent = `Uploading ${k + 1} of ${files.length}...`;
-      const f = files[k];
-      const r = await sb.storage.from('course-files').upload(SLIDE_DIR + f.name, f, { upsert: true, contentType: f.type || (f.name.endsWith('.json') ? 'application/json' : 'image/webp') });
-      if (r.error) { er.className = 'err'; er.textContent = `${f.name}: ${r.error.message}`; $('sup').disabled = false; return; }
+    if (!files.length) { er.textContent = 'Choose the slide files first.'; return; }
+    const interactive = files.some(f => f.name === 'manifest.json');
+    let uploads;
+    if (interactive) {
+      const bad = files.find(f => !/^(slide-\d{2}(-full)?\.(webp|png|jpg)|manifest\.json)$/.test(f.name));
+      if (bad) { er.textContent = `"${bad.name}" is not a slide file. Select only the files from the slides folder.`; return; }
+      // images first, manifest last, so students never see a manifest without its images
+      uploads = files.sort((x, y) => (x.name === 'manifest.json') - (y.name === 'manifest.json'))
+        .map(f => ({ name: f.name, get: async () => f, type: f.type || (f.name.endsWith('.json') ? 'application/json' : 'image/webp') }));
+    } else {
+      const imgs = files.filter(f => /\.(png|jpe?g|webp)$/i.test(f.name)).sort(natural);
+      if (imgs.length !== files.length) { er.textContent = 'Select only images (PNG, JPG or WebP).'; return; }
+      if (imgs.length > 99) { er.textContent = 'A deck can have at most 99 slides.'; return; }
+      const man = { full: false, slides: imgs.map(() => ({ links: [], reveals: [] })) };
+      uploads = imgs.map((f, i) => ({ name: `slide-${pad2(i + 1)}.webp`, get: () => toWebp(f), type: 'image/webp' }))
+        .concat([{ name: 'manifest.json', get: async () => new Blob([JSON.stringify(man)], { type: 'application/json' }), type: 'application/json' }]);
     }
-    DECK = null; er.className = 'err ok'; er.textContent = `Done. ${files.length} files uploaded.`; $('sup').disabled = false;
+    $('sup').disabled = true;
+    for (let k = 0; k < uploads.length; k++) {
+      er.className = 'err ok'; er.textContent = `Uploading ${k + 1} of ${uploads.length}...`;
+      const u = uploads[k];
+      try {
+        const body = await u.get();
+        const r = await sb.storage.from('course-files').upload(SLIDE_DIR + u.name, body, { upsert: true, contentType: u.type });
+        if (r.error) throw new Error(r.error.message);
+      } catch (e) { er.className = 'err'; er.textContent = `${u.name}: ${e.message}`; $('sup').disabled = false; return; }
+    }
+    DECK = null; er.className = 'err ok'; er.textContent = `Done. ${interactive ? files.length + ' files' : (uploads.length - 1) + ' slides'} uploaded.`; $('sup').disabled = false;
   };
 }
 
@@ -599,12 +653,12 @@ function bindSlidesUpload() {
 const SITE_URL = () => C.SITE_URL || authRedirect;
 async function certView() {
   shell('cert', '<p class="sub">Checking...</p>');
-  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null).order('score', { ascending: false }).limit(1);
-  const best = at && at[0], done = LESSONS.filter(l => progress.has(l.id)).length;
+  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null);
+  const best = bestAttempt(at), done = LESSONS.filter(l => progress.has(l.id)).length;
   const main = $('app').querySelector('main');
-  const eligible = best && best.score >= 8 && done === LESSONS.length, preview = !eligible && profile.role === 'trainer';
+  const eligible = passed(best) && done === LESSONS.length, preview = !eligible && profile.role === 'trainer';
   if (!eligible && !preview) {
-    main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${best && best.score >= 8 ? '&#10003;' : '&#10007;'} Score at least 8 / 10 on the quiz (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>${reviewCard()}`;
+    main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${passed(best) ? '&#10003;' : '&#10007;'} Score at least 80% on the quiz (8 out of 10) (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>${reviewCard()}`;
     return;
   }
   // The server checks eligibility again and hands out the certificate ID.

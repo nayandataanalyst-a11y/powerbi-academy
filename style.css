@@ -82,3 +82,15 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 textarea,main select{width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--edge);background:#0b1b4a;color:#fff;font-size:16px;margin:6px 0 12px;font-family:inherit}
 textarea{resize:vertical;line-height:1.4}
 .rvbox{background:#0b1b4a;border:1px solid var(--edge);border-radius:14px;padding:14px}
+
+/* course editor */
+button.mini,.btn.mini{padding:4px 12px;font-size:14px;border-radius:12px}
+button.danger{border-color:var(--red);color:var(--red)}
+.toolbar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;position:sticky;top:64px;z-index:2;background:var(--panel);padding:6px 0}
+.editor{min-height:320px;padding:14px 16px;border-radius:12px;border:2px solid var(--edge);background:#0b1b4a;outline:none;margin-bottom:12px;line-height:1.5}
+.editor:focus{border-color:var(--cyan)}
+.editor img,.lesson-body img{max-width:100%;height:auto;border-radius:10px}
+.editor img:not([src]){min-width:160px;min-height:60px;background:#14307a}
+label.check{display:inline-flex;align-items:center;gap:8px;color:#fff;font-weight:600;margin:6px 0 14px;cursor:pointer}
+label.check input{width:auto;margin:0;accent-color:var(--yel)}
+.optrow{display:flex;align-items:center;gap:10px}.optrow input.qo{flex:1}.optrow label.check{margin:0;min-width:48px}
