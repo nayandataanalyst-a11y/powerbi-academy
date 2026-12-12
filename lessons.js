@@ -43,6 +43,5 @@ window.LESSONS = [
 {id:6,title:"Homework: one-page requirement document",mins:5,html:`
 <p>Choose one industry and write a one-page requirement document using the 10-step framework.</p>
 <ul><li>Business objective and target audience</li><li>Five business questions</li><li>Five KPIs, each with a calculation rule</li><li>Required data sources and owners</li><li>Filters and expected dashboard output</li></ul>
-<p>Do not open Power BI yet. Send the document to your trainer before the next session.</p>
-<p><a class="btn sec" href="PowerBI_Business_First_Student_Handout.pdf" target="_blank">Download the session slides (PDF)</a></p>`}
+<p>Do not open Power BI yet. Send the document to your trainer before the next session.</p>`}
 ];
