@@ -45,7 +45,7 @@ window.addEventListener('hashchange', () => {
 
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
-  $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div>
+  $('app').innerHTML = `<header>${logo()}
   <nav><a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
   <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
@@ -55,6 +55,7 @@ function shell(active, body) {
     if (location.hash === target) route(); else location.hash = target;
   };
 }
+const logo = () => `<a class="logo" href="#/home" aria-label="Jayvani BI Academy home"><img src="img/icon.png" alt="" width="34" height="34"><b>Jayvani <span>BI</span> Academy</b></a>`;
 const SITE_NAME = () => C.SESSION_NAME || C.COURSE_NAME;
 function trainerBadge() {
   return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Your trainer &middot; Power BI Developer</small></div></div>`;
@@ -174,7 +175,7 @@ async function callFn(name, body) {
 }
 async function enrolView(note = '') {
   const { data: outline } = await sb.rpc('course_outline');
-  $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div><nav></nav>
+  $('app').innerHTML = `<header>${logo()}<nav></nav>
   <div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
   <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub" style="margin-bottom:8px">${esc(C.COURSE_NAME)}</p>${trainerBadge()}
   <div class="card"><h2>What you get in this demo session</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
@@ -667,7 +668,7 @@ async function verifyView(id) {
   const back = user ? '<a href="#/home">Back to the academy</a>' : '<a href="#/home">Go to the academy</a>';
   const form = `<form id="vf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="vid" placeholder="JBA-XXXX-XXXX" value="${esc(id)}" style="flex:1;min-width:200px;margin:0" autocomplete="off"><button type="submit">Check</button></form>`;
   const page = body => {
-    $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div><div class="who">${back}</div></header>
+    $('app').innerHTML = `<header>${logo()}<div class="who">${back}</div></header>
     <main><h1>Verify a certificate</h1><p class="sub">Enter the certificate ID printed at the bottom of the certificate.</p><div class="card">${form}</div>${body}</main>${footer()}`;
     $('vf').onsubmit = e => { e.preventDefault(); const v = $('vid').value.trim().toUpperCase(); if (v) location.hash = '#/verify/' + encodeURIComponent(v); };
   };
