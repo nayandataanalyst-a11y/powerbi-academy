@@ -57,8 +57,9 @@ function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header>${logo()}
   <nav><a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a><a href="#/editor" class="${active==='editor'?'on':''}">Editor</a>`:''}</nav>
-  <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
+  <div class="who"><a href="#/notifications" class="bell${active==='notes'?' on':''}" id="bell" aria-label="Notifications" title="Notifications">&#128276;<span id="bellc" hidden></span></a> ${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
+  refreshBell();
   if ($('va')) $('va').onchange = e => {
     viewAs = e.target.value; try { sessionStorage.setItem('viewAs', viewAs); } catch (x) {}
     const target = viewAs === 'student' ? '#/home' : '#/trainer';
@@ -91,7 +92,8 @@ function route() {
   if (page === 'homework') return homeworkView();
   if (page === 'certificate') return certView();
   if (page === 'slides') return slidesView(+arg || 1);
-  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs);
+  if (page === 'notifications') return notificationsView();
+  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs).then(emailSettingsCard);
   if (page === 'editor' && profile.role === 'trainer' && viewAs !== 'student') return editorRoute(arg, h.split('/')[2]);
   return homeView();
 }
@@ -420,14 +422,14 @@ async function trainerView() {
     ev.preventDefault();
     const r = await sb.from('enrolments').insert({ user_id: x.dataset.u, source: 'manual' });
     if (r.error) return alert(r.error.message);
-    trainerView().then(trainerSubs);
+    trainerView().then(trainerSubs).then(emailSettingsCard);
   });
   document.querySelectorAll('.rv').forEach(x => x.onclick = async ev => {
     ev.preventDefault();
     if (!confirm('Remove free access for this student?')) return;
     const r = await sb.from('enrolments').delete().eq('user_id', x.dataset.u).eq('source', 'manual');
     if (r.error) return alert(r.error.message);
-    trainerView().then(trainerSubs);
+    trainerView().then(trainerSubs).then(emailSettingsCard);
   });
 }
 
