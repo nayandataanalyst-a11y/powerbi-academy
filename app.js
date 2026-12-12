@@ -3,7 +3,8 @@ const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = d => d ? new Date(d).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '-';
-let user = null, profile = null, progress = new Set();
+let user = null, profile = null, progress = new Set(), viewAs = 'trainer';
+try { viewAs = sessionStorage.getItem('viewAs') || 'trainer'; } catch (e) {}
 
 async function boot() {
   if (C.SUPABASE_URL.startsWith('PASTE')) { $('app').innerHTML = '<main><div class="card"><h2>Setup needed</h2><p>Open <b>config.js</b> and paste your Supabase URL and anon key.</p></div></main>'; return; }
@@ -23,11 +24,16 @@ async function start() {
 window.addEventListener('hashchange', () => user && profile && route());
 
 function shell(active, body) {
-  const trainer = profile.role === 'trainer';
+  const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header><div class="brand">Power <span>BI</span> Academy</div>
   <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
-  <div class="who">${esc(profile.full_name || profile.email)}${trainer?' (trainer)':''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>`;
+  <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
+  if ($('va')) $('va').onchange = e => {
+    viewAs = e.target.value; try { sessionStorage.setItem('viewAs', viewAs); } catch (x) {}
+    const target = viewAs === 'student' ? '#/home' : '#/trainer';
+    if (location.hash === target) route(); else location.hash = target;
+  };
 }
 function route() {
   const h = location.hash.replace('#/', '') || 'home';
@@ -36,7 +42,7 @@ function route() {
   if (page === 'quiz') return quizView();
   if (page === 'homework') return homeworkView();
   if (page === 'certificate') return certView();
-  if (page === 'trainer' && profile.role === 'trainer') return trainerView().then(trainerSubs);
+  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs);
   return homeView();
 }
 
@@ -196,12 +202,14 @@ async function certView() {
   const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null).order('score', { ascending: false }).limit(1);
   const best = at && at[0], done = LESSONS.filter(l => progress.has(l.id)).length;
   const main = $('app').querySelector('main');
-  if (!(best && best.score >= 8 && done === LESSONS.length)) {
+  const eligible = best && best.score >= 8 && done === LESSONS.length, preview = !eligible && profile.role === 'trainer';
+  if (!eligible && !preview) {
     main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${best && best.score >= 8 ? '&#10003;' : '&#10007;'} Score at least 8 / 10 on the quiz (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>`;
     return;
   }
-  const when = new Date(best.finished_at).toLocaleDateString([], { dateStyle: 'long' });
-  main.innerHTML = `<div class="cert"><div class="c1">Certificate of Completion</div><div class="c2">This certifies that</div><div class="c3">${esc(profile.full_name || profile.email)}</div><div class="c2">has completed the course</div><div class="c4">${esc(C.COURSE_NAME)}</div><div class="c2">with a quiz score of ${best.score} / ${best.total}</div><div class="c5">${when}</div><div class="c6">${esc(C.TRAINER)}<br><small>Power Platform Team Lead | Power BI Developer</small></div></div><p style="text-align:center"><button onclick="window.print()">Print or save as PDF</button></p>`;
+  const b = preview ? { score: 10, total: 10, finished_at: new Date().toISOString() } : best;
+  const when = new Date(b.finished_at).toLocaleDateString([], { dateStyle: 'long' });
+  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate only after completing all lessons and scoring 8/10 or more.</p>' : ''}<div class="cert"><div class="c1">Certificate of Completion</div><div class="c2">This certifies that</div><div class="c3">${esc(profile.full_name || profile.email)}</div><div class="c2">has completed the course</div><div class="c4">${esc(C.COURSE_NAME)}</div><div class="c2">with a quiz score of ${b.score} / ${b.total}</div><div class="c5">${when}</div><div class="c6">${esc(C.TRAINER)}<br><small>Power Platform Team Lead | Power BI Developer</small></div></div><p style="text-align:center"><button onclick="window.print()">Print or save as PDF</button></p>`;
 }
 
 boot();
