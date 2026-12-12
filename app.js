@@ -62,7 +62,7 @@ function route() {
 
 /* ---------- auth ---------- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-function authView(mode = 'in', note = '') {
+function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
   $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub">Trainer: ${esc(C.TRAINER)}</p>
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
@@ -70,9 +70,10 @@ function authView(mode = 'in', note = '') {
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
   ${reset?'':`<label>Password (min 8 characters)</label><input id="pw" type="password" minlength="${up?8:6}" required autocomplete="${up?'new-password':'current-password'}">`}
   ${up?'<p class="sub" style="font-size:13px">We will email you a confirmation link. You must click it before you can sign in, so please double-check your email address.</p>':''}
-  <div class="err ${note?'ok':''}" id="err">${esc(note)}</div><button type="submit">${up?'Create account':reset?'Email me a reset link':'Sign in'}</button>
+  <div class="err ${note && noteOk?'ok':''}" id="err">${esc(note)}</div><button type="submit">${up?'Create account':reset?'Email me a reset link':'Sign in'}</button>
   <div id="extra"></div>
   <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p></form></div></main>`;
+  if (prefill) $('em').value = prefill;
   $('sw').onclick = e => { e.preventDefault(); authView(up || reset ? 'in' : 'up'); };
   if ($('fg')) $('fg').onclick = e => { e.preventDefault(); authView('reset'); };
   $('f').onsubmit = async e => {
@@ -95,6 +96,12 @@ function authView(mode = 'in', note = '') {
     if (r.error) {
       er.textContent = /not confirmed/i.test(r.error.message) ? 'Please confirm your email first. Click the link we sent you.' : r.error.message;
       if (/not confirmed/i.test(r.error.message)) resendButton(email);
+      return;
+    }
+    // With "Confirm email" on, Supabase answers a sign-up for an existing account with
+    // a user that has no identities (and sends no email), so say so plainly.
+    if (up && r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0) {
+      authView('in', 'An account with this email already exists. Please sign in, or use "Forgot password?" if you don\'t remember your password.', email, false);
       return;
     }
     if (up && !r.data.session) {
