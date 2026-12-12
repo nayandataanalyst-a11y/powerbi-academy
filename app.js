@@ -1,9 +1,10 @@
-const C = window.CONFIG, LESSONS = window.LESSONS;
+const C = window.CONFIG;
+let LESSONS = [];
 const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = d => d ? new Date(d).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '-';
-let user = null, profile = null, progress = new Set(), viewAs = 'trainer';
+let user = null, profile = null, progress = new Set(), viewAs = 'trainer', enrolled = false;
 try { viewAs = sessionStorage.getItem('viewAs') || 'trainer'; } catch (e) {}
 
 async function boot() {
@@ -17,11 +18,17 @@ async function start() {
   if (!user) { profile = null; return authView(); }
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   profile = p || { full_name: user.email, role: 'student', email: user.email };
+  const { data: en } = await sb.from('enrolments').select('user_id').eq('user_id', user.id).maybeSingle();
+  enrolled = !!en || profile.role === 'trainer';
+  if (!enrolled) return enrolView();
+  const { data: ls, error: le } = await sb.from('lessons').select('id,title,mins,html').order('id');
+  if (le) { $('app').innerHTML = `<main><div class="card">Could not load lessons. ${esc(le.message)}</div></main>`; return; }
+  LESSONS = ls || [];
   const { data: lp } = await sb.from('lesson_progress').select('lesson_id');
   progress = new Set((lp || []).map(r => r.lesson_id));
   route();
 }
-window.addEventListener('hashchange', () => user && profile && route());
+window.addEventListener('hashchange', () => user && profile && enrolled && route());
 
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
@@ -66,6 +73,94 @@ function authView(mode = 'in') {
   };
 }
 
+/* ---------- enrol and pay ---------- */
+async function callFn(name, body) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (error) {
+    let msg = error.message;
+    try { msg = (await error.context.json()).error || msg; } catch (e) {}
+    throw new Error(msg);
+  }
+  return data;
+}
+async function enrolView(note = '') {
+  const { data: outline } = await sb.rpc('course_outline');
+  $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div><nav></nav>
+  <div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
+  <main><h1>Enrol in ${esc(C.COURSE_NAME)}</h1><p class="sub">Trainer: ${esc(C.TRAINER)}</p>
+  <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
+  <li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
+  <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
+  <div class="card"><h2>Students in India</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">one-time payment</small></p>
+  <button id="pay">Pay with UPI, card or netbanking</button>
+  <p class="sub" style="font-size:13px">Processed securely by Razorpay.</p></div>
+  ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
+  <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
+  <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
+  <p><button class="sec" id="chk">I have already paid</button></p>
+  <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p></main>`;
+  $('out').onclick = async () => { await sb.auth.signOut(); };
+  $('chk').onclick = () => start();
+  $('pay').onclick = startPayment;
+  if (C.PAYPAL_CLIENT_ID) paypalButtons();
+}
+function loadPayPal() {
+  if (window.paypal) return Promise.resolve();
+  return new Promise((ok, bad) => {
+    const s = document.createElement('script');
+    s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(C.PAYPAL_CLIENT_ID) + '&currency=USD&intent=capture';
+    s.onload = ok; s.onerror = () => bad(new Error('PayPal could not load. Check your connection or ad blocker.'));
+    document.head.appendChild(s);
+  });
+}
+async function paypalButtons() {
+  const box = $('ppb'), er = () => $('perr');
+  try { await loadPayPal(); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (!$('ppb')) return;
+  box.innerHTML = '';
+  paypal.Buttons({
+    style: { layout: 'vertical', shape: 'pill' },
+    createOrder: async () => (await callFn('paypal-create-order')).order_id,
+    onApprove: async d => {
+      er().className = 'err ok'; er().textContent = 'Payment approved. Confirming...';
+      try { await callFn('paypal-capture-order', { order_id: d.orderID }); await waitForEnrolment(); }
+      catch (e) { er().className = 'err'; er().textContent = e.message; }
+    },
+    onCancel: () => { er().className = 'err'; er().textContent = 'Payment cancelled.'; },
+    onError: e => { er().className = 'err'; er().textContent = e?.message || 'PayPal payment failed. Please try again.'; }
+  }).render('#ppb');
+}
+async function startPayment() {
+  const er = $('perr'), btn = $('pay');
+  er.className = 'err'; er.textContent = 'Starting payment...'; btn.disabled = true;
+  try {
+    if (!window.Razorpay) throw new Error('The payment window could not load. Check your connection or ad blocker and try again.');
+    const o = await callFn('create-order');
+    const rzp = new Razorpay({
+      key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
+      name: C.COURSE_NAME, description: 'Course enrolment',
+      prefill: { name: profile.full_name || '', email: user.email },
+      theme: { color: '#38c8ff' },
+      handler: async resp => {
+        er.className = 'err ok'; er.textContent = 'Payment received. Confirming...';
+        try { await callFn('verify-payment', resp); await waitForEnrolment(); }
+        catch (e) { er.className = 'err'; er.textContent = e.message; btn.disabled = false; }
+      },
+      modal: { ondismiss: () => { er.textContent = 'Payment cancelled.'; btn.disabled = false; } }
+    });
+    rzp.on('payment.failed', r => { er.className = 'err'; er.textContent = 'Payment failed: ' + (r.error?.description || 'please try again.'); btn.disabled = false; });
+    rzp.open(); er.textContent = '';
+  } catch (e) { er.className = 'err'; er.textContent = e.message; btn.disabled = false; }
+}
+async function waitForEnrolment() {
+  for (let i = 0; i < 10; i++) {
+    const { data } = await sb.from('enrolments').select('user_id').eq('user_id', user.id).maybeSingle();
+    if (data) { location.hash = '#/home'; return start(); }
+    await new Promise(r => setTimeout(r, 2000));
+  }
+  enrolView('Your payment is being confirmed. Click "I have already paid" in a minute.');
+}
+
 /* ---------- home ---------- */
 async function homeView() {
   const done = LESSONS.filter(l => progress.has(l.id)).length, pct = Math.round(done / LESSONS.length * 100);
@@ -85,6 +180,12 @@ function lessonView(id) {
   <div class="row"><span>${prev?`<a class="btn sec" href="#/lesson/${prev.id}">&lsaquo; Previous</a>`:''}</span>
   <button id="mark" ${done?'class="sec"':''}>${done?'Completed (undo)':'Mark as completed'}</button>
   <span>${next?`<a class="btn" href="#/lesson/${next.id}">Next &rsaquo;</a>`:`<a class="btn" href="#/quiz">Take the quiz</a>`}</span></div></div>`);
+  document.querySelectorAll('.lesson-body a[data-file]').forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    const { data, error } = await sb.storage.from('course-files').createSignedUrl(a.dataset.file, 300);
+    if (error) return alert(error.message);
+    window.open(data.signedUrl, '_blank');
+  });
   $('mark').onclick = async () => {
     $('mark').disabled = true;
     const r = done ? await sb.from('lesson_progress').delete().eq('user_id', user.id).eq('lesson_id', id)
@@ -141,19 +242,35 @@ async function trainerView() {
     sb.from('profiles').select('id,full_name,email,role,created_at').order('created_at'),
     sb.from('attempts').select('user_id,score,total,finished_at').not('finished_at', 'is', null).order('finished_at', { ascending: false }),
     sb.from('lesson_progress').select('user_id,lesson_id')]);
-  const err = p.error || a.error || l.error;
+  const en = await sb.from('enrolments').select('user_id,source');
+  const err = p.error || a.error || l.error || en.error;
   if (err) { $('app').querySelector('main').innerHTML = `<div class="card">${esc(err.message)}</div>`; return; }
   const students = p.data.filter(x => x.role === 'student');
   const rows = students.map(s => {
     const at = a.data.filter(x => x.user_id === s.id), done = l.data.filter(x => x.user_id === s.id).length;
     const best = at.length ? Math.max(...at.map(x => x.score)) : null;
-    return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${done} / ${LESSONS.length}</td><td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
+    const e = en.data.find(x => x.user_id === s.id);
+    const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
+    return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td><td>${done} / ${LESSONS.length}</td><td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
   }).join('');
   const name = id => esc(p.data.find(x => x.id === id)?.full_name || p.data.find(x => x.id === id)?.email || '-');
   const hist = a.data.slice(0, 30).map(x => `<tr><td>${name(x.user_id)}</td><td>${x.score} / ${x.total}</td><td>${fmt(x.finished_at)}</td></tr>`).join('');
   $('app').querySelector('main').innerHTML = `<h1>Trainer view</h1><p class="sub">${students.length} student(s)</p>
-  <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || '<tr><td colspan="6">No students yet.</td></tr>'}</table></div>
+  <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th><th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || '<tr><td colspan="7">No students yet.</td></tr>'}</table></div>
   <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>`;
+  document.querySelectorAll('.gv').forEach(x => x.onclick = async ev => {
+    ev.preventDefault();
+    const r = await sb.from('enrolments').insert({ user_id: x.dataset.u, source: 'manual' });
+    if (r.error) return alert(r.error.message);
+    trainerView().then(trainerSubs);
+  });
+  document.querySelectorAll('.rv').forEach(x => x.onclick = async ev => {
+    ev.preventDefault();
+    if (!confirm('Remove free access for this student?')) return;
+    const r = await sb.from('enrolments').delete().eq('user_id', x.dataset.u).eq('source', 'manual');
+    if (r.error) return alert(r.error.message);
+    trainerView().then(trainerSubs);
+  });
 }
 
 /* ---------- homework ---------- */

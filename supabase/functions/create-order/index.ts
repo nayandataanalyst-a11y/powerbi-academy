@@ -1,0 +1,36 @@
+// Creates a Razorpay (INR) order for the signed-in user. The price comes from the
+// COURSE_PRICE_PAISE secret, never from the browser.
+import { admin, coursePrice, cors, env, json, razorpay, requireUser } from "../_shared/common.ts";
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
+  if (req.method !== "POST") return json(req, { error: "Method not allowed" }, 405);
+  try {
+    const db = admin();
+    const user = await requireUser(req, db);
+    if (!user) return json(req, { error: "Please sign in again" }, 401);
+
+    const { data: enrolled } = await db.from("enrolments").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (enrolled) return json(req, { error: "You are already enrolled" }, 409);
+
+    const amount = coursePrice();
+    const order = await razorpay("/orders", {
+      method: "POST",
+      body: JSON.stringify({
+        amount,
+        currency: "INR",
+        receipt: `u_${user.id.slice(0, 8)}_${Date.now()}`,
+        notes: { user_id: user.id },
+      }),
+    });
+
+    const { error } = await db.from("orders").insert({ id: order.id, provider: "razorpay", user_id: user.id, amount, currency: "INR" });
+    if (error) throw error;
+
+    // Only the public key id goes back to the browser.
+    return json(req, { order_id: order.id, amount, currency: "INR", key_id: env("RAZORPAY_KEY_ID") });
+  } catch (e) {
+    console.error(e);
+    return json(req, { error: "Could not start the payment. Please try again." }, 500);
+  }
+});
