@@ -16,7 +16,8 @@ window.CONFIG = {
   UPI_ID: "nayan.grems@okhdfcbank",
   UPI_NAME: "Nayan Dholakia",
   UPI_AMOUNT: "1499.00",
-  UPI_CONTACT: "", // where students send the transaction ID, e.g. "WhatsApp +91 98xxxxxxx or email you@example.com"
+  UPI_CONTACT: "WhatsApp +91 6352740074", // shown to students as where to send proof
+  UPI_WHATSAPP: "916352740074", // country code + number, digits only; adds a "Send proof on WhatsApp" button
   UPI_QR_IMAGE: "", // optional: path to your own QR image (e.g. "upi-qr.png"); leave empty to generate one
   // International students pay by PayPal in USD. The client id is public by design;
   // the client secret goes only in Supabase secrets. Leave empty to hide PayPal.

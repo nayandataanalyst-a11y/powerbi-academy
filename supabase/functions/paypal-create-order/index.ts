@@ -9,6 +9,7 @@ Deno.serve(async (req) => {
     const db = admin();
     const user = await requireUser(req, db);
     if (!user) return json(req, { error: "Please sign in again" }, 401);
+    if (!user.email_confirmed_at) return json(req, { error: "Please confirm your email address before paying" }, 403);
 
     const { data: enrolled } = await db.from("enrolments").select("user_id").eq("user_id", user.id).maybeSingle();
     if (enrolled) return json(req, { error: "You are already enrolled" }, 409);

@@ -1,6 +1,9 @@
 const C = window.CONFIG;
 let LESSONS = [];
+// Read this before the client consumes the URL: a password-reset link lands here with type=recovery.
+let recovering = /[#&]type=recovery/.test(location.hash);
 const sb = supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+const authRedirect = location.origin + location.pathname;
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = d => d ? new Date(d).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}) : '-';
@@ -11,11 +14,15 @@ async function boot() {
   if (C.SUPABASE_URL.startsWith('PASTE')) { $('app').innerHTML = '<main><div class="card"><h2>Setup needed</h2><p>Open <b>config.js</b> and paste your Supabase URL and anon key.</p></div></main>'; return; }
   const { data } = await sb.auth.getSession();
   user = data.session?.user || null;
-  sb.auth.onAuthStateChange((ev, s) => { const u = s?.user || null; if ((u?.id) !== (user?.id)) { user = u; start(); } });
+  sb.auth.onAuthStateChange((ev, s) => {
+    if (ev === 'PASSWORD_RECOVERY') { recovering = true; user = s?.user || null; return newPasswordView(); }
+    const u = s?.user || null; if ((u?.id) !== (user?.id)) { user = u; start(); }
+  });
   start();
 }
 async function start() {
   if (!user) { profile = null; return authView(); }
+  if (recovering) return newPasswordView();
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   profile = p || { full_name: user.email, role: 'student', email: user.email };
   const { data: en } = await sb.from('enrolments').select('user_id').eq('user_id', user.id).maybeSingle();
@@ -54,22 +61,72 @@ function route() {
 }
 
 /* ---------- auth ---------- */
-function authView(mode = 'in') {
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+function authView(mode = 'in', note = '') {
+  const up = mode === 'up', reset = mode === 'reset';
   $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub">Trainer: ${esc(C.TRAINER)}</p>
-  <form id="f">${mode==='up'?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
+  <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
-  <label>Password (min 6 characters)</label><input id="pw" type="password" minlength="6" required autocomplete="${mode==='up'?'new-password':'current-password'}">
-  <div class="err" id="err"></div><button type="submit">${mode==='up'?'Create account':'Sign in'}</button>
-  <p><a href="#" id="sw">${mode==='up'?'I already have an account':'New student? Create an account'}</a></p></form></div></main>`;
-  $('sw').onclick = e => { e.preventDefault(); authView(mode === 'up' ? 'in' : 'up'); };
+  ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
+  ${reset?'':`<label>Password (min 8 characters)</label><input id="pw" type="password" minlength="${up?8:6}" required autocomplete="${up?'new-password':'current-password'}">`}
+  ${up?'<p class="sub" style="font-size:13px">We will email you a confirmation link. You must click it before you can sign in, so please double-check your email address.</p>':''}
+  <div class="err ${note?'ok':''}" id="err">${esc(note)}</div><button type="submit">${up?'Create account':reset?'Email me a reset link':'Sign in'}</button>
+  <div id="extra"></div>
+  <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p></form></div></main>`;
+  $('sw').onclick = e => { e.preventDefault(); authView(up || reset ? 'in' : 'up'); };
+  if ($('fg')) $('fg').onclick = e => { e.preventDefault(); authView('reset'); };
   $('f').onsubmit = async e => {
-    e.preventDefault(); $('err').className = 'err'; $('err').textContent = 'Please wait...';
-    const email = $('em').value.trim(), password = $('pw').value;
+    e.preventDefault();
+    const er = $('err'), email = $('em').value.trim().toLowerCase();
+    er.className = 'err';
+    if (!EMAIL_RE.test(email)) { er.textContent = 'Please enter a valid email address.'; return; }
+    if (up && email !== $('em2').value.trim().toLowerCase()) { er.textContent = 'The two email addresses do not match.'; return; }
+    er.textContent = 'Please wait...';
+    if (reset) {
+      const r = await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect });
+      if (r.error) { er.textContent = r.error.message; return; }
+      er.className = 'err ok'; er.textContent = 'If an account exists for this email, a reset link is on its way. Check your inbox and spam folder.';
+      return;
+    }
+    const password = $('pw').value;
     let r;
-    if (mode === 'up') r = await sb.auth.signUp({ email, password, options: { data: { full_name: $('nm').value.trim() } } });
+    if (up) r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: authRedirect, data: { full_name: $('nm').value.trim() } } });
     else r = await sb.auth.signInWithPassword({ email, password });
-    if (r.error) { $('err').textContent = r.error.message; return; }
-    if (mode === 'up' && !r.data.session) { $('err').className = 'err ok'; $('err').textContent = 'Account created. Check your email to confirm, then sign in.'; }
+    if (r.error) {
+      er.textContent = /not confirmed/i.test(r.error.message) ? 'Please confirm your email first. Click the link we sent you.' : r.error.message;
+      if (/not confirmed/i.test(r.error.message)) resendButton(email);
+      return;
+    }
+    if (up && !r.data.session) {
+      authView('in', `Almost done! We sent a confirmation link to ${email}. Click it, then sign in here. Check your spam folder if you don't see it.`);
+      resendButton(email);
+    }
+  };
+}
+function resendButton(email) {
+  $('extra').innerHTML = `<p><button type="button" class="sec" id="rs">Resend confirmation email to ${esc(email)}</button></p>`;
+  $('rs').onclick = async () => {
+    $('rs').disabled = true;
+    const r = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: authRedirect } });
+    $('err').className = r.error ? 'err' : 'err ok';
+    $('err').textContent = r.error ? r.error.message : 'Sent again. It can take a few minutes to arrive.';
+    setTimeout(() => { if ($('rs')) $('rs').disabled = false; }, 60000);
+  };
+}
+function newPasswordView() {
+  $('app').innerHTML = `<main><div class="auth card"><h1>Choose a new password</h1>
+  <form id="f"><label>New password (min 8 characters)</label><input id="pw" type="password" minlength="8" required autocomplete="new-password">
+  <label>Repeat new password</label><input id="pw2" type="password" minlength="8" required autocomplete="new-password">
+  <div class="err" id="err"></div><button type="submit">Save password</button></form></div></main>`;
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const er = $('err'); er.className = 'err';
+    if ($('pw').value !== $('pw2').value) { er.textContent = 'The passwords do not match.'; return; }
+    er.textContent = 'Saving...';
+    const r = await sb.auth.updateUser({ password: $('pw').value });
+    if (r.error) { er.textContent = r.error.message; return; }
+    recovering = false; history.replaceState(null, '', location.pathname + '#/home');
+    if (user) start(); else authView('in', 'Password changed. Please sign in.');
   };
 }
 
@@ -119,7 +176,8 @@ function upiCard() {
   <p><a class="btn" href="${esc(upiLink())}">Open my UPI app</a> <small class="sub">(on your phone)</small></p></div></div>
   <ol><li>Scan the QR or pay <b>${esc(C.PRICE_LABEL)}</b> to the UPI ID above.</li>
   <li>Send the UPI transaction ID (or a screenshot) and your sign-in email <b>${esc(user.email)}</b>${C.UPI_CONTACT ? ` to <b>${esc(C.UPI_CONTACT)}</b>` : ' to your trainer'}.</li>
-  <li>Your trainer unlocks the course, usually within a few hours. Then click "I have already paid".</li></ol></div>`;
+  <li>Your trainer unlocks the course, usually within a few hours. Then click "I have already paid".</li></ol>
+  ${C.UPI_WHATSAPP ? `<p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(`Hi, I paid ${C.PRICE_LABEL} by UPI for ${C.COURSE_NAME}.\nAccount email: ${user.email}\nUPI transaction ID: `)}">Send payment proof on WhatsApp</a></p>` : ''}</div>`;
 }
 function upiQr() {
   $('upicp').onclick = async () => { try { await navigator.clipboard.writeText(C.UPI_ID); $('upicp').textContent = 'Copied'; } catch (e) {} };
