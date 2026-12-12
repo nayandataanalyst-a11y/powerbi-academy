@@ -25,7 +25,7 @@ window.addEventListener('hashchange', () => user && profile && route());
 function shell(active, body) {
   const trainer = profile.role === 'trainer';
   $('app').innerHTML = `<header><div class="brand">Power <span>BI</span> Academy</div>
-  <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
+  <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
   <div class="who">${esc(profile.full_name || profile.email)}${trainer?' (trainer)':''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
 }
@@ -34,7 +34,9 @@ function route() {
   const [page, arg] = h.split('/');
   if (page === 'lesson') return lessonView(+arg);
   if (page === 'quiz') return quizView();
-  if (page === 'trainer' && profile.role === 'trainer') return trainerView();
+  if (page === 'homework') return homeworkView();
+  if (page === 'certificate') return certView();
+  if (page === 'trainer' && profile.role === 'trainer') return trainerView().then(trainerSubs);
   return homeView();
 }
 
@@ -146,6 +148,60 @@ async function trainerView() {
   $('app').querySelector('main').innerHTML = `<h1>Trainer view</h1><p class="sub">${students.length} student(s)</p>
   <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || '<tr><td colspan="6">No students yet.</td></tr>'}</table></div>
   <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>`;
+}
+
+/* ---------- homework ---------- */
+function bindDownloads() {
+  document.querySelectorAll('.dl').forEach(a => a.onclick = async e => {
+    e.preventDefault();
+    const { data, error } = await sb.storage.from('homework').createSignedUrl(a.dataset.p, 120);
+    if (error) return alert(error.message);
+    window.open(data.signedUrl, '_blank');
+  });
+}
+async function homeworkView() {
+  shell('homework', '<p class="sub">Loading...</p>');
+  const { data: subs } = await sb.from('submissions').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+  const rows = (subs || []).map(s => `<tr><td>${esc(s.file_name)}</td><td>${esc(s.note || '')}</td><td>${fmt(s.created_at)}</td><td><a href="#" class="dl" data-p="${esc(s.file_path)}">Download</a></td></tr>`).join('');
+  $('app').querySelector('main').innerHTML = `<h1>Homework</h1><p class="sub">Upload your one-page requirement document (PDF, Word or image, max 10 MB).</p>
+  <div class="card"><label>File</label><input type="file" id="hf" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"><label>Note to trainer (optional)</label><input id="hn" maxlength="200">
+  <div class="err" id="herr"></div><button id="hup">Upload</button></div>
+  <div class="card scroll"><h2>My submissions</h2><table><tr><th>File</th><th>Note</th><th>Uploaded</th><th></th></tr>${rows || '<tr><td colspan="4">Nothing uploaded yet.</td></tr>'}</table></div>`;
+  bindDownloads();
+  $('hup').onclick = async () => {
+    const f = $('hf').files[0], er = $('herr'); er.className = 'err';
+    if (!f) { er.textContent = 'Choose a file first.'; return; }
+    if (f.size > 10 * 1024 * 1024) { er.textContent = 'File is larger than 10 MB.'; return; }
+    er.textContent = 'Uploading...'; $('hup').disabled = true;
+    const path = user.id + '/' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const up = await sb.storage.from('homework').upload(path, f);
+    if (up.error) { er.textContent = up.error.message; $('hup').disabled = false; return; }
+    const ins = await sb.from('submissions').insert({ user_id: user.id, file_path: path, file_name: f.name, note: $('hn').value.trim() });
+    if (ins.error) { er.textContent = ins.error.message; $('hup').disabled = false; return; }
+    homeworkView();
+  };
+}
+async function trainerSubs() {
+  const [s, p] = await Promise.all([sb.from('submissions').select('*').order('created_at', { ascending: false }).limit(50), sb.from('profiles').select('id,full_name,email')]);
+  if (s.error || !location.hash.startsWith('#/trainer')) return;
+  const nm = id => { const x = (p.data || []).find(y => y.id === id); return esc(x ? (x.full_name || x.email) : '-'); };
+  const rows = s.data.map(x => `<tr><td>${nm(x.user_id)}</td><td>${esc(x.file_name)}</td><td>${esc(x.note || '')}</td><td>${fmt(x.created_at)}</td><td><a href="#" class="dl" data-p="${esc(x.file_path)}">Download</a></td></tr>`).join('');
+  $('app').querySelector('main').insertAdjacentHTML('beforeend', `<div class="card scroll"><h2>Homework submissions</h2><table><tr><th>Student</th><th>File</th><th>Note</th><th>Uploaded</th><th></th></tr>${rows || '<tr><td colspan="5">None yet.</td></tr>'}</table></div>`);
+  bindDownloads();
+}
+
+/* ---------- certificate ---------- */
+async function certView() {
+  shell('cert', '<p class="sub">Checking...</p>');
+  const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null).order('score', { ascending: false }).limit(1);
+  const best = at && at[0], done = LESSONS.filter(l => progress.has(l.id)).length;
+  const main = $('app').querySelector('main');
+  if (!(best && best.score >= 8 && done === LESSONS.length)) {
+    main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${best && best.score >= 8 ? '&#10003;' : '&#10007;'} Score at least 8 / 10 on the quiz (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>`;
+    return;
+  }
+  const when = new Date(best.finished_at).toLocaleDateString([], { dateStyle: 'long' });
+  main.innerHTML = `<div class="cert"><div class="c1">Certificate of Completion</div><div class="c2">This certifies that</div><div class="c3">${esc(profile.full_name || profile.email)}</div><div class="c2">has completed the course</div><div class="c4">${esc(C.COURSE_NAME)}</div><div class="c2">with a quiz score of ${best.score} / ${best.total}</div><div class="c5">${when}</div><div class="c6">${esc(C.TRAINER)}<br><small>Power Platform Team Lead | Power BI Developer</small></div></div><p style="text-align:center"><button onclick="window.print()">Print or save as PDF</button></p>`;
 }
 
 boot();
