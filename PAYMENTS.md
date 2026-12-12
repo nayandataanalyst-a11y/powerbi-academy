@@ -70,3 +70,17 @@ ever sees the public Razorpay key id and PayPal client id.
   against people who have not looked yet.
 - Refunds are done from the Razorpay or PayPal dashboard. To also remove access, delete the
   student's row in `enrolments` from the Supabase Table Editor.
+
+## Manual UPI (until Razorpay is live)
+
+`config.js` has a **Pay directly by UPI** option: set `UPI_ID`, `UPI_NAME`, `UPI_AMOUNT`
+and `UPI_CONTACT`. The page shows a QR code (generated in the browser by
+`vendor/qrcode.js`, MIT licence) or your own image via `UPI_QR_IMAGE`. Nothing is
+automatic on this path: check the money arrived in your bank app, then click
+**Give free access** for that student in the trainer view. Set `UPI_ID` to `""` to
+turn it off.
+
+`RAZORPAY_ENABLED: false` hides the Razorpay button. Separately, `create-order`
+refuses to start payments with `rzp_test_` keys unless the secret
+`ALLOW_TEST_PAYMENTS` is `true`, because test keys accept fake payments such as
+`success@razorpay`. Set it only while testing.
