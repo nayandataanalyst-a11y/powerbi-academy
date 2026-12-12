@@ -71,8 +71,8 @@ create policy "enrolments: trainer removes manual" on public.enrolments
 -- Keep everyone who signed up before payments existed: they get a free (manual) enrolment.
 -- Delete this statement before running if you want existing students to pay too.
 insert into public.enrolments (user_id, source)
-select id, 'manual' from public.profiles where role = 'student'
-on conflict (user_id) do nothing;
+select p.id, 'manual' from public.profiles p
+ where p.role = 'student' and not exists (select 1 from public.enrolments e where e.user_id = p.id);
 
 -- ---------- lessons ----------
 create table if not exists public.lessons (

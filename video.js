@@ -5,7 +5,8 @@
      * a short file uploaded to the private course-files bucket, played with a signed URL.
        Supabase's free plan allows 50 MB per file and about 5 GB of downloads a month for
        the whole project, so keep uploads for short clips.
-   lessons.video_url holds the link, or "storage:videos/<file>" for an uploaded file. */
+   lessons.video_url holds the link, or "storage:videos/<file>" ("storage:courses/<id>/videos/<file>"
+   for courses after the first) for an uploaded file. */
 
 const VIDEO_MAX_MB = 50;
 
@@ -49,7 +50,7 @@ function videoFieldHtml(l) {
   <div class="vfield"><input id="evu" placeholder="Paste a YouTube or Vimeo link" value="${esc(isFile ? '' : v)}" ${isFile ? 'disabled' : ''}>
   <button type="button" class="sec mini" id="evup">Upload a file</button>${v ? ' <button type="button" class="sec mini danger" id="evrm">Remove video</button>' : ''}</div>
   <input type="hidden" id="evv" value="${esc(v)}"><input type="file" id="evf" accept="video/mp4,video/webm,video/quicktime" hidden>
-  <p class="sub" id="evnote" style="font-size:13px;margin:0 0 6px">${isFile ? 'Uploaded video: ' + esc(v.slice(8).replace(/^videos\/\d+_/, '')) : 'Tip: upload to YouTube as <b>Unlisted</b> and paste the link. It is free with no limits. Uploaded files must be under ' + VIDEO_MAX_MB + ' MB, and the free Supabase plan allows only about 5 GB of video viewing a month in total.'}</p>
+  <p class="sub" id="evnote" style="font-size:13px;margin:0 0 6px">${isFile ? 'Uploaded video: ' + esc(v.slice(8).replace(/^(courses\/\d+\/)?videos\/\d+_/, '')) : 'Tip: upload to YouTube as <b>Unlisted</b> and paste the link. It is free with no limits. Uploaded files must be under ' + VIDEO_MAX_MB + ' MB, and the free Supabase plan allows only about 5 GB of video viewing a month in total.'}</p>
   <div id="evprev">${videoEmbedHtml(parseVideo(v))}</div>`;
 }
 function bindVideoField() {
@@ -70,7 +71,7 @@ function bindVideoField() {
     if (f.size > VIDEO_MAX_MB * 1024 * 1024) { note.className = 'err'; note.textContent = `This file is ${(f.size / 1048576).toFixed(0)} MB. The limit is ${VIDEO_MAX_MB} MB. Please upload it to YouTube as Unlisted instead.`; return; }
     note.className = 'sub ok'; note.textContent = `Uploading ${f.name}... keep this page open.`;
     $('evup').disabled = true;
-    const path = 'videos/' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const path = coursePrefix() + 'videos/' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
     const r = await sb.storage.from('course-files').upload(path, f, { contentType: f.type || 'video/mp4' });
     $('evup').disabled = false;
     if (r.error) { note.className = 'err'; note.textContent = r.error.message; return; }

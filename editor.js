@@ -6,11 +6,12 @@
 function editorRoute(kind, id) {
   if (kind === 'lesson') return lessonEditor(id === 'new' ? null : +id);
   if (kind === 'question') return questionEditor(id === 'new' ? null : +id);
+  if (kind === 'course') return courseEditor(id === 'new' ? null : +id);
   return editorHome();
 }
 const emain = () => $('app').querySelector('main');
 async function reloadLessons() {
-  const { data, error } = await sb.from('lessons').select('*').order('id');
+  const { data, error } = await withCourse(sb.from('lessons').select('*')).order('id');
   if (error) throw new Error(error.message);
   setLessons(data || []);
 }
@@ -20,7 +21,7 @@ async function editorHome(note = '') {
   let qs, keys;
   try {
     await reloadLessons();
-    const [q, k] = await Promise.all([sb.from('questions').select('*').order('id'), sb.from('question_keys').select('*')]);
+    const [q, k] = await Promise.all([withCourse(sb.from('questions').select('*')).order('id'), sb.from('question_keys').select('*')]);
     if (q.error) throw new Error(q.error.message);
     qs = q.data || []; keys = k.data || [];
   } catch (e) { emain().innerHTML = `<div class="card err">Could not load the course. ${esc(e.message)}</div>`; return; }
@@ -35,14 +36,14 @@ async function editorHome(note = '') {
     return `<tr><td>${i + 1}.</td><td>${esc(q.question)}<br><small class="sub">${q.options.length} options &middot; answer: ${k ? L[k.correct] + '. ' + esc(q.options[k.correct] || '') : '<b style="color:var(--red)">not set</b>'}</small></td>
     <td style="white-space:nowrap"><a href="#/editor/question/${q.id}">Edit</a></td></tr>`;
   }).join('');
-  emain().innerHTML = `<h1>Course editor</h1><p class="sub">Changes go live for students as soon as you save. Drafts stay hidden until you publish them.</p>
+  emain().innerHTML = `<h1>Course editor</h1><p class="sub">Editing <b>${esc(SITE_NAME())}</b>${hasCourses && COURSES.length > 1 ? ' &middot; <a href="#/courses">switch course</a>' : ''}. Changes go live for students as soon as you save. Drafts stay hidden until you publish them.</p>
   ${note ? `<div class="card ok">${esc(note)}</div>` : ''}
   <div class="card scroll"><div class="row" style="margin:0 0 10px;align-items:center"><h2 style="margin:0">Lessons</h2><a class="btn" href="#/editor/lesson/new">+ Add lesson</a></div>
   <table>${lrows || '<tr><td>No lessons yet.</td></tr>'}</table><div class="err" id="lerr"></div></div>
   <div class="card scroll"><div class="row" style="margin:0 0 10px;align-items:center"><h2 style="margin:0">Final quiz</h2><a class="btn" href="#/editor/question/new">+ Add question</a></div>
   <p class="sub" style="margin-bottom:8px">${qs.length} question(s). Students need 80% to earn the certificate.</p>
   <table>${qrows || '<tr><td>No questions yet.</td></tr>'}</table></div>
-  ${slidesUploadCard()}`;
+  ${slidesUploadCard()}${coursesCard()}`;
   bindSlidesUpload();
   document.querySelectorAll('.mv').forEach(b => b.onclick = async () => {
     const i = +b.dataset.i, j = i + +b.dataset.d, ids = ALL_LESSONS.map(l => l.id);
@@ -52,6 +53,56 @@ async function editorHome(note = '') {
     if (error) { $('lerr').textContent = error.message; return; }
     editorHome();
   });
+}
+
+/* ----- courses ----- */
+function coursesCard() {
+  if (!hasCourses) return '';
+  return `<div class="card scroll"><div class="row" style="margin:0 0 10px;align-items:center"><h2 style="margin:0">All courses</h2><a class="btn" href="#/editor/course/new">+ Add course</a></div>
+  <p class="sub" style="margin-bottom:8px">Each course has its own lessons, quiz, slides, students and certificate. Students see only published courses.</p>
+  <table>${COURSES.map(c => `<tr><td><b>${esc(c.title)}</b>${c.id === COURSE.id ? ' <span class="tag">editing now</span>' : ''}<br><small class="sub">${esc(c.price_label || 'no price set')}</small></td>
+  <td>${c.published ? '<span class="tag done">Published</span>' : '<span class="tag warn">Draft</span>'}</td>
+  <td style="white-space:nowrap"><a href="#/editor/course/${c.id}">Settings</a>${c.id === COURSE.id ? '' : ` &middot; <a href="#/course/${c.id}/editor">Edit content</a>`}</td></tr>`).join('')}</table></div>`;
+}
+async function courseEditor(id) {
+  shell('editor', '<p class="sub">Loading...</p>');
+  const c = id ? COURSES.find(x => x.id === id) : { title: '', subtitle: '', description: '', price_label: '', regular_price_label: '', offer_note: '', upi_amount: '', price_paise: null, price_usd: null, published: false };
+  if (!c) return editorHome('That course no longer exists.');
+  const f = (k, label, extra = '') => `<label>${label}</label><input id="c_${k}" value="${esc(c[k] ?? '')}" ${extra}>`;
+  emain().innerHTML = `<p><a href="#/editor">&lsaquo; Back to the editor</a></p><h1>${id ? 'Course settings' : 'New course'}</h1>
+  <div class="card">${f('title', 'Course title', 'maxlength="120"')}${f('subtitle', 'Short tagline (optional)', 'maxlength="160"')}
+  <label>Description for the join page (optional)</label><textarea id="c_description" rows="4" maxlength="2000">${esc(c.description || '')}</textarea>
+  <h2 style="margin-top:10px">Price</h2>
+  <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px">${f('price_label', 'Price shown to students', 'placeholder="₹4,999"')}</div>
+  <div style="flex:1;min-width:180px">${f('regular_price_label', 'Old price, crossed out (optional)', 'placeholder="₹9,999"')}</div></div>
+  ${f('offer_note', 'Offer note (optional)', 'placeholder="Launch offer"')}
+  <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px">${f('upi_amount', 'UPI amount in rupees', 'placeholder="4999.00"')}</div>
+  <div style="flex:1;min-width:180px"><label>Razorpay price in rupees (for when Razorpay is on)</label><input id="c_rupees" value="${c.price_paise ? (c.price_paise / 100).toFixed(2) : ''}" placeholder="4999.00"></div>
+  <div style="flex:1;min-width:180px">${f('price_usd', 'PayPal price in US$ (optional)', 'placeholder="59.00"')}</div></div>
+  <label class="check"><input type="checkbox" id="c_pub" ${c.published ? 'checked' : ''}> Published (students can see and join it)</label>
+  <div class="err" id="cerr"></div><div class="row"><span><button id="csave">Save</button> <a class="btn sec" href="#/editor">Cancel</a></span></div></div>`;
+  $('csave').onclick = async () => {
+    const v = k => $('c_' + k).value.trim(), er = $('cerr'); er.className = 'err';
+    const rupees = v('rupees'), usd = v('price_usd'), upi = v('upi_amount');
+    if (!v('title')) { er.textContent = 'Give the course a title.'; return; }
+    if (rupees && !(/^\d+(\.\d{1,2})?$/.test(rupees) && +rupees >= 1)) { er.textContent = 'Razorpay price must be a number of rupees, at least 1.'; return; }
+    if (usd && !/^\d+\.\d{2}$/.test(usd)) { er.textContent = 'PayPal price must look like 59.00'; return; }
+    if (upi && !/^\d+(\.\d{1,2})?$/.test(upi)) { er.textContent = 'UPI amount must be a number like 4999.00'; return; }
+    const row = { title: v('title'), subtitle: v('subtitle'), description: $('c_description').value.trim(), price_label: v('price_label'),
+      regular_price_label: v('regular_price_label'), offer_note: v('offer_note'), upi_amount: upi ? (+upi).toFixed(2) : '',
+      price_paise: rupees ? Math.round(+rupees * 100) : null, price_usd: usd || null, published: $('c_pub').checked };
+    $('csave').disabled = true;
+    const r = id ? await sb.from('courses').update(row).eq('id', id).select().maybeSingle()
+                 : await sb.from('courses').insert({ ...row, position: Math.max(0, ...COURSES.map(x => x.position)) + 1 }).select().maybeSingle();
+    if (r.error) { $('csave').disabled = false; er.textContent = r.error.message; return; }
+    const saved = r.data || { ...c, ...row, id };
+    const k = COURSES.findIndex(x => x.id === saved.id);
+    if (k >= 0) COURSES[k] = saved; else COURSES.push(saved);
+    if (!id) { location.hash = `#/course/${saved.id}/editor`; return; }   // open the new course to add lessons
+    if (COURSE.id === saved.id) COURSE = saved;
+    location.hash = '#/editor';
+    editorHome(`Saved "${saved.title}".`);
+  };
 }
 
 /* ----- lesson editor ----- */
@@ -117,7 +168,7 @@ async function lessonEditor(id) {
     const f = $('efile').files[0]; if (!f) return;
     if (f.size > 20 * 1024 * 1024) { er.textContent = 'Files must be under 20 MB.'; return; }
     er.className = 'err ok'; er.textContent = 'Uploading ' + f.name + '...';
-    const path = 'files/' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const path = coursePrefix() + 'files/' + Date.now() + '_' + f.name.replace(/[^A-Za-z0-9._-]/g, '_');
     const r = await sb.storage.from('course-files').upload(path, f, { contentType: f.type || undefined });
     if (r.error) { er.className = 'err'; er.textContent = r.error.message; return; }
     er.textContent = '';
@@ -139,7 +190,7 @@ async function lessonEditor(id) {
     $('esave').disabled = true; er.className = 'err ok'; er.textContent = 'Saving...';
     let r;
     if (id) r = await sb.from('lessons').update(row).eq('id', id);
-    else r = await sb.from('lessons').insert({ ...row, position: (Math.max(0, ...ALL_LESSONS.map(x => x.position ?? x.id)) + 1) });
+    else r = await sb.from('lessons').insert(courseRow({ ...row, position: (Math.max(0, ...ALL_LESSONS.map(x => x.position ?? x.id)) + 1) }));
     if (r.error) { $('esave').disabled = false; er.className = 'err'; er.textContent = r.error.message; return; }
     location.hash = '#/editor';
     editorHome(`Saved "${title}".`);
@@ -194,7 +245,7 @@ async function questionEditor(id) {
     if (clean.some(o => !o)) { er.textContent = 'Fill in every option, or remove the empty ones.'; return; }
     if (c < 0) { er.textContent = 'Tick the correct answer.'; return; }
     $('qsave').disabled = true;
-    const { error } = await sb.rpc('save_question', { p_id: id, p_question: $('qq').value, p_options: clean, p_correct: c, p_explanation: $('qe').value });
+    const { error } = await sb.rpc('save_question', courseArg({ p_id: id, p_question: $('qq').value, p_options: clean, p_correct: c, p_explanation: $('qe').value }));
     if (error) { $('qsave').disabled = false; er.textContent = error.message; return; }
     location.hash = '#/editor';
     editorHome('Question saved.');
