@@ -419,11 +419,13 @@ function bindDownloads() {
 async function homeworkView() {
   shell('homework', '<p class="sub">Loading...</p>');
   const { data: subs } = await sb.from('submissions').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
-  const rows = (subs || []).map(s => `<tr><td>${esc(s.file_name)}</td><td>${esc(s.note || '')}</td><td>${fmt(s.created_at)}</td><td><a href="#" class="dl" data-p="${esc(s.file_path)}">Download</a></td></tr>`).join('');
-  $('app').querySelector('main').innerHTML = `<h1>Homework</h1><p class="sub">Upload your one-page requirement document (PDF, Word or image, max 10 MB).</p>
+  const rows = (subs || []).map(s => `<div class="sub-item"><div class="row" style="margin:0;align-items:center"><span><b>${esc(s.file_name)}</b> ${reviewTag(s)}<br><small class="sub">Uploaded ${fmt(s.created_at)}${s.note ? ' &middot; your note: ' + esc(s.note) : ''}</small></span>
+    <a href="#" class="dl btn sec" style="padding:6px 16px;font-size:14px" data-p="${esc(s.file_path)}">Download</a></div>
+    ${s.review_status ? `<div class="fb"><b>Trainer feedback${s.grade ? ' &middot; Grade: ' + esc(s.grade) : ''}</b><br>${s.feedback ? nl2br(s.feedback) : '<span class="sub">No comments.</span>'}<br><small class="sub">Reviewed ${fmt(s.reviewed_at)}</small></div>` : ''}</div>`).join('');
+  $('app').querySelector('main').innerHTML = `<h1>Homework</h1><p class="sub">Upload your one-page requirement document (PDF, Word or image, max 10 MB). Your trainer will review it and the feedback appears here.</p>
   <div class="card"><label>File</label><input type="file" id="hf" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"><label>Note to trainer (optional)</label><input id="hn" maxlength="200">
   <div class="err" id="herr"></div><button id="hup">Upload</button></div>
-  <div class="card scroll"><h2>My submissions</h2><table><tr><th>File</th><th>Note</th><th>Uploaded</th><th></th></tr>${rows || '<tr><td colspan="4">Nothing uploaded yet.</td></tr>'}</table></div>`;
+  <div class="card"><h2>My submissions</h2>${rows || '<p class="sub" style="margin:0">Nothing uploaded yet.</p>'}</div>`;
   bindDownloads();
   $('hup').onclick = async () => {
     const f = $('hf').files[0], er = $('herr'); er.className = 'err';
@@ -438,13 +440,37 @@ async function homeworkView() {
     homeworkView();
   };
 }
+const nl2br = t => esc(t).replace(/\n/g, '<br>');
+function reviewTag(s) {
+  if (s.review_status === 'approved') return '<span class="tag done">Approved</span>';
+  if (s.review_status === 'needs_changes') return '<span class="tag warn">Needs changes</span>';
+  return '<span class="tag">Waiting for review</span>';
+}
 async function trainerSubs() {
-  const [s, p] = await Promise.all([sb.from('submissions').select('*').order('created_at', { ascending: false }).limit(50), sb.from('profiles').select('id,full_name,email')]);
+  const [s, p] = await Promise.all([sb.from('submissions').select('*').order('created_at', { ascending: false }).limit(100), sb.from('profiles').select('id,full_name,email')]);
   if (s.error || !location.hash.startsWith('#/trainer')) return;
   const nm = id => { const x = (p.data || []).find(y => y.id === id); return esc(x ? (x.full_name || x.email) : '-'); };
-  const rows = s.data.map(x => `<tr><td>${nm(x.user_id)}</td><td>${esc(x.file_name)}</td><td>${esc(x.note || '')}</td><td>${fmt(x.created_at)}</td><td><a href="#" class="dl" data-p="${esc(x.file_path)}">Download</a></td></tr>`).join('');
-  $('app').querySelector('main').insertAdjacentHTML('beforeend', `<div class="card scroll"><h2>Homework submissions</h2><table><tr><th>Student</th><th>File</th><th>Note</th><th>Uploaded</th><th></th></tr>${rows || '<tr><td colspan="5">None yet.</td></tr>'}</table></div>`);
+  const waiting = s.data.filter(x => !x.review_status).length;
+  const rows = s.data.map((x, i) => `<tr><td>${nm(x.user_id)}</td><td>${esc(x.file_name)}${x.note ? `<br><small class="sub">${esc(x.note)}</small>` : ''}</td><td>${fmt(x.created_at)}</td><td>${reviewTag(x)}${x.grade ? `<br><small>Grade: ${esc(x.grade)}</small>` : ''}</td>
+    <td style="white-space:nowrap"><a href="#" class="dl" data-p="${esc(x.file_path)}">Download</a> &middot; <a href="#" class="rvw" data-i="${i}">${x.review_status ? 'Edit review' : 'Review'}</a></td></tr>
+    <tr class="rvrow" id="rvrow${i}" hidden><td colspan="5"><div class="rvbox">
+      <label>Result</label><select id="rvs${i}"><option value="approved"${x.review_status === 'approved' ? ' selected' : ''}>Approved</option><option value="needs_changes"${x.review_status === 'needs_changes' ? ' selected' : ''}>Needs changes (ask to upload again)</option></select>
+      <label>Grade (optional, e.g. 8/10 or A)</label><input id="rvg${i}" maxlength="40" value="${esc(x.grade || '')}">
+      <label>Feedback for the student</label><textarea id="rvf${i}" rows="5" maxlength="4000">${esc(x.feedback || '')}</textarea>
+      <div class="err" id="rve${i}"></div><button class="rvsave" data-i="${i}">Save review</button> ${x.review_status ? `<button class="sec rvclear" data-i="${i}">Clear review</button>` : ''}</div></td></tr>`).join('');
+  $('app').querySelector('main').insertAdjacentHTML('beforeend', `<div class="card scroll" id="hwcard"><h2>Homework submissions</h2><p class="sub" style="margin-bottom:8px">${waiting} waiting for review</p><table><tr><th>Student</th><th>File</th><th>Uploaded</th><th>Status</th><th></th></tr>${rows || '<tr><td colspan="5">None yet.</td></tr>'}</table></div>`);
   bindDownloads();
+  const save = async (i, status) => {
+    const x = s.data[i], er = $('rve' + i);
+    er.className = 'err ok'; er.textContent = 'Saving...';
+    const { error } = await sb.rpc('review_submission', { p_file_path: x.file_path, p_status: status,
+      p_grade: status ? $('rvg' + i).value : null, p_feedback: status ? $('rvf' + i).value : null });
+    if (error) { er.className = 'err'; er.textContent = error.message; return; }
+    $('hwcard').remove(); trainerSubs();
+  };
+  document.querySelectorAll('.rvw').forEach(a => a.onclick = e => { e.preventDefault(); const r = $('rvrow' + a.dataset.i); r.hidden = !r.hidden; });
+  document.querySelectorAll('.rvsave').forEach(b => b.onclick = () => save(+b.dataset.i, $('rvs' + b.dataset.i).value));
+  document.querySelectorAll('.rvclear').forEach(b => b.onclick = () => { if (confirm('Remove this review? The student will see "Waiting for review" again.')) save(+b.dataset.i, null); });
 }
 
 /* ---------- slides (view only) ---------- */
