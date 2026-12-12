@@ -348,11 +348,12 @@ async function homeView() {
   const done = LESSONS.filter(l => progress.has(l.id)).length, pct = LESSONS.length ? Math.round(done / LESSONS.length * 100) : 0;
   const { data: at } = await withCourse(sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null));
   const b = bestAttempt(at), best = b ? `${b.score} / ${b.total}` : 'not taken yet';
+  const gate = await quizGate();
   shell('home', `<h1>Welcome, ${esc((profile.full_name || '').split(' ')[0] || 'student')}</h1><p class="sub">${esc(SITE_NAME())}${cf('subtitle') ? ' &middot; ' + esc(cf('subtitle')) : ''}</p>
   <div class="card"><b>Your progress: ${done} of ${LESSONS.length} lessons</b><div class="bar"><i style="width:${pct}%"></i></div><span class="sub">Best quiz score: ${best}</span></div>
   <div class="grid">${LESSONS.map(l => `<a class="lesson" href="#/lesson/${l.id}"><b>${lessonNo(l)}. ${esc(l.title)}</b>${progress.has(l.id)?'<span class="tag done">Done</span>':''}<br><small>${l.mins} min</small></a>`).join('')}
   <a class="lesson" href="#/slides"><b>Interactive training slides</b><br><small>Click through the full deck inside the portal</small></a>
-  <a class="lesson" href="#/quiz"><b>Final quiz</b><br><small>Instant feedback &middot; score saved</small></a></div>`);
+  <a class="lesson" href="#/quiz"><b>Final quiz</b>${gate.unlocked ? '' : '<span class="tag warn">Locked</span>'}<br><small>${gate.unlocked ? 'Instant feedback &middot; score saved' : 'Opens after all lessons and slides'}</small></a></div>`);
 }
 
 /* ---------- lesson ---------- */
@@ -390,9 +391,33 @@ function bindLessonFiles(root) {
 }
 
 /* ---------- quiz ---------- */
+// The final quiz opens once every lesson is completed and every slide has been viewed.
+// The server (start_attempt) enforces this too; trainers are never locked out.
+async function quizGate() {
+  if (profile.role === 'trainer') return { unlocked: true };
+  const { data, error } = await sb.rpc('quiz_status', courseArg());
+  if (!error && data) return data;
+  // Older database without slide tracking: check the lessons only.
+  const left = LESSONS.filter(l => !progress.has(l.id)).map(l => l.id);
+  return { lessons_total: LESSONS.length, lessons_left: left, slides_total: 0, slides_missing: [], unlocked: !left.length };
+}
+function lockedQuizHtml(g) {
+  const left = (g.lessons_left || []).map(id => LESSONS.find(l => l.id === id)).filter(Boolean);
+  const miss = g.slides_missing || [], lt = g.lessons_total ?? LESSONS.length, st = g.slides_total || 0;
+  const lessonsLine = left.length
+    ? `<li><b>Lessons: ${lt - left.length} of ${lt} completed.</b> Still to do: ${left.map(l => `<a href="#/lesson/${l.id}">${lessonNo(l)}. ${esc(l.title)}</a>`).join(', ')}. Open each lesson and click <b>Mark as completed</b>.</li>`
+    : `<li><span class="tag done">Done</span> All ${lt} lessons completed.</li>`;
+  const slidesLine = !st ? '' : miss.length
+    ? `<li><b>Slides: ${st - miss.length} of ${st} viewed.</b> ${miss.length <= 12 ? `Not viewed yet: ${miss.map(n => `<a href="#/slides/${n}">${n}</a>`).join(', ')}.` : ''} <a class="btn sec" href="#/slides/${miss[0]}">Continue slides</a></li>`
+    : `<li><span class="tag done">Done</span> All ${st} slides viewed.</li>`;
+  return `<h1>Final quiz</h1><div class="card locked"><h2>&#128274; The quiz opens when you finish the course</h2>
+  <p class="sub">Complete every lesson and go through all the training slides, then come back here.</p><ul class="todo">${lessonsLine}${slidesLine}</ul></div>`;
+}
 let QZ = null;
 async function quizView() {
   shell('quiz', '<p class="sub">Loading quiz...</p>');
+  const gate = await quizGate();
+  if (!gate.unlocked) { $('app').querySelector('main').innerHTML = lockedQuizHtml(gate); return; }
   const { data: qs, error } = await withCourse(sb.from('questions').select('*')).order('id');
   if (error || !qs?.length) { $('app').querySelector('main').innerHTML = `<div class="card">Could not load questions. ${esc(error?.message || '')}</div>`; return; }
   const { data: aid, error: e2 } = await sb.rpc('start_attempt', courseArg());
@@ -435,12 +460,14 @@ let batchFilter = '';
 const reloadTrainer = () => trainerView().then(trainerSubs).then(emailSettingsCard);
 async function trainerView() {
   shell('trainer', '<p class="sub">Loading students...</p>');
-  const [p, a, l, en, bt] = await Promise.all([
+  const slidesTotal = hasCourses ? (COURSE.slide_count || 0) : 0;
+  const [p, a, l, en, bt, sp] = await Promise.all([
     sb.from('profiles').select('id,full_name,email,role,created_at').order('created_at'),
     withCourse(sb.from('attempts').select('user_id,score,total,finished_at').not('finished_at', 'is', null)).order('finished_at', { ascending: false }),
     sb.from('lesson_progress').select('user_id,lesson_id'),
     withCourse(sb.from('enrolments').select('*')),
-    hasCourses ? sb.from('batches').select('*').eq('course_id', COURSE.id).order('created_at') : Promise.resolve({ data: [] })]);
+    hasCourses ? sb.from('batches').select('*').eq('course_id', COURSE.id).order('created_at') : Promise.resolve({ data: [] }),
+    slidesTotal ? sb.from('slide_progress').select('user_id,seen').eq('course_id', COURSE.id) : Promise.resolve({ data: [] })]);
   const err = p.error || a.error || l.error || en.error;
   if (err) { $('app').querySelector('main').innerHTML = `<div class="card">${esc(err.message)}</div>`; return; }
   const batches = bt.data || [], bname = id => esc((batches.find(x => x.id === id) || {}).name || '');
@@ -454,8 +481,9 @@ async function trainerView() {
     const at = a.data.filter(x => x.user_id === s.id), done = l.data.filter(x => x.user_id === s.id && LESSONS.some(y => y.id === x.lesson_id)).length;
     const best = at.length ? Math.max(...at.map(x => x.score)) : null;
     const e = enr(s.id);
+    const seen = ((sp.data || []).find(x => x.user_id === s.id)?.seen || []).filter(n => n <= slidesTotal).length;
     const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
-    return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td>${hasCourses ? `<td>${e ? batchSelect(e, s.id) : '-'}</td>` : ''}<td>${done} / ${LESSONS.length}</td><td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
+    return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td>${hasCourses ? `<td>${e ? batchSelect(e, s.id) : '-'}</td>` : ''}<td>${done} / ${LESSONS.length}</td>${slidesTotal ? `<td>${seen} / ${slidesTotal}</td>` : ''}<td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
   }).join('');
   const name = id => esc(p.data.find(x => x.id === id)?.full_name || p.data.find(x => x.id === id)?.email || '-');
   const hist = a.data.slice(0, 30).map(x => `<tr><td>${name(x.user_id)}</td><td>${x.score} / ${x.total}</td><td>${fmt(x.finished_at)}</td></tr>`).join('');
@@ -464,7 +492,7 @@ async function trainerView() {
   ${hasCourses ? `<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 22px"><label style="margin:0">Show</label>
     <select id="bfilter" class="mini-select"><option value="">All students</option><option value="none"${batchFilter === 'none' ? ' selected' : ''}>Enrolled, no batch</option>${batches.map(x => `<option value="${x.id}"${String(x.id) === batchFilter ? ' selected' : ''}>Batch: ${esc(x.name)}</option>`).join('')}</select>
     <small class="sub" style="margin:0">Free access is given for this course${batchFilter && batchFilter !== 'none' ? `, straight into the batch ${bname(+batchFilter)}` : ''}.</small></div>` : ''}
-  <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th>${hasCourses ? '<th>Batch</th>' : ''}<th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || `<tr><td colspan="8">No students${batchFilter ? ' in this view' : ' yet'}.</td></tr>`}</table><div class="err" id="terr"></div></div>
+  <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th>${hasCourses ? '<th>Batch</th>' : ''}<th>Lessons done</th>${slidesTotal ? '<th>Slides seen</th>' : ''}<th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || `<tr><td colspan="9">No students${batchFilter ? ' in this view' : ' yet'}.</td></tr>`}</table><div class="err" id="terr"></div></div>
   ${hasCourses ? batchesCard(batches) : ''}
   <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>
   <div class="card"><h2>Course content</h2><p class="sub" style="margin-bottom:10px">Add or change lessons, quiz questions, slides and courses in the editor.</p><a class="btn" href="#/editor">Open the editor</a></div>`;
@@ -638,6 +666,13 @@ function revealStyle(b, url) {
   return `${boxStyle(b)};background-image:url('${url}');background-size:${(100 / w).toFixed(3)}% ${(100 / h).toFixed(3)}%;background-position:${pct(px)} ${pct(py)}`;
 }
 let slideState = { n: 1, shown: new Set(), keys: null };
+// Remember which slides a student has opened, so the final quiz can unlock.
+const SEEN = new Set();
+function markSlideSeen(n) {
+  if (!hasCourses || profile.role === 'trainer') return;
+  const k = COURSE.id + ':' + n; if (SEEN.has(k)) return; SEEN.add(k);
+  sb.rpc('mark_slide_seen', { p_course: COURSE.id, p_slide: n }).then(({ error }) => { if (error) SEEN.delete(k); });
+}
 async function slidesView(n) {
   const already = $('stage');
   if (!already) shell('slides', '<p class="sub">Loading slides...</p>');
@@ -693,6 +728,7 @@ async function slidesView(n) {
     const go2 = m => { if (DECK && m >= 1 && m <= DECK.man.slides.length) { history.replaceState(null, '', '#/slides/' + m); slidesView(m); } };
     document.addEventListener('keydown', slideState.keys);
   }
+  markSlideSeen(n);
   // warm the cache for the next slide
   if (n < count) { new Image().src = d.base(i + 1); }
   if (s.reveals.length) { new Image().src = d.full(i); }
@@ -727,10 +763,12 @@ function bindSlidesUpload() {
     const files = [...$('sfiles').files], er = $('serr'); er.className = 'err';
     if (!files.length) { er.textContent = 'Choose the slide files first.'; return; }
     const interactive = files.some(f => f.name === 'manifest.json');
-    let uploads;
+    let uploads, slideCount;
     if (interactive) {
       const bad = files.find(f => !/^(slide-\d{2}(-full)?\.(webp|png|jpg)|manifest\.json)$/.test(f.name));
       if (bad) { er.textContent = `"${bad.name}" is not a slide file. Select only the files from the slides folder.`; return; }
+      try { slideCount = JSON.parse(await files.find(f => f.name === 'manifest.json').text()).slides.length; }
+      catch (e) { er.textContent = 'manifest.json could not be read.'; return; }
       // images first, manifest last, so students never see a manifest without its images
       uploads = files.sort((x, y) => (x.name === 'manifest.json') - (y.name === 'manifest.json'))
         .map(f => ({ name: f.name, get: async () => f, type: f.type || (f.name.endsWith('.json') ? 'application/json' : 'image/webp') }));
@@ -739,6 +777,7 @@ function bindSlidesUpload() {
       if (imgs.length !== files.length) { er.textContent = 'Select only images (PNG, JPG or WebP).'; return; }
       if (imgs.length > 99) { er.textContent = 'A deck can have at most 99 slides.'; return; }
       const man = { full: false, slides: imgs.map(() => ({ links: [], reveals: [] })) };
+      slideCount = imgs.length;
       uploads = imgs.map((f, i) => ({ name: `slide-${pad2(i + 1)}.webp`, get: () => toWebp(f), type: 'image/webp' }))
         .concat([{ name: 'manifest.json', get: async () => new Blob([JSON.stringify(man)], { type: 'application/json' }), type: 'application/json' }]);
     }
@@ -751,6 +790,11 @@ function bindSlidesUpload() {
         const r = await sb.storage.from('course-files').upload(slideDir() + u.name, body, { upsert: true, contentType: u.type });
         if (r.error) throw new Error(r.error.message);
       } catch (e) { er.className = 'err'; er.textContent = `${u.name}: ${e.message}`; $('sup').disabled = false; return; }
+    }
+    // The final quiz needs students to see every slide, so the course keeps the slide count.
+    if (hasCourses) {
+      const r = await sb.from('courses').update({ slide_count: slideCount }).eq('id', COURSE.id);
+      if (!r.error) COURSE.slide_count = slideCount;
     }
     DECK = null; er.className = 'err ok'; er.textContent = `Done. ${interactive ? files.length + ' files' : (uploads.length - 1) + ' slides'} uploaded.`; $('sup').disabled = false;
   };
