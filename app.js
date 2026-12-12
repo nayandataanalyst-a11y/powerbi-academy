@@ -170,9 +170,24 @@ async function enrolView(note = '') {
   if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
 }
-function upiLink() {
+function upiLink(prefix = 'upi://pay') {
   const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: C.UPI_AMOUNT, cu: 'INR', tn: 'Jayvani BI Academy enrolment' });
-  return 'upi://pay?' + p.toString().replace(/\+/g, '%20').replace(/%40/g, '@');
+  return prefix + '?' + p.toString().replace(/\+/g, '%20').replace(/%40/g, '@');
+}
+// A plain upi:// link opens whichever app the device picked as default (often WhatsApp,
+// and on a computer usually nothing useful), so phones get one button per app.
+function upiButtons() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
+  if (!ios && !android) return '<p class="sub">On a computer? Scan the QR code with your phone\'s UPI app.</p>';
+  const apps = [
+    ['Google Pay', ios ? 'gpay://upi/pay' : 'tez://upi/pay'],
+    ['PhonePe', 'phonepe://pay'],
+    ['Paytm', 'paytmmp://pay'],
+    ['Other UPI app', 'upi://pay']
+  ];
+  return `<p class="sub" style="margin-bottom:6px">Pay ${esc(C.PRICE_LABEL)} with:</p><p style="display:flex;flex-wrap:wrap;gap:8px">${apps.map(([n, pre], i) =>
+    `<a class="btn${i === 3 ? ' sec' : ''}" href="${esc(upiLink(pre))}">${n}</a>`).join('')}</p>
+  <p class="sub" style="font-size:13px">If an app doesn't open, scan the QR code or copy the UPI ID instead.</p>`;
 }
 function upiCard() {
   return `<div class="card"><h2>${C.RAZORPAY_ENABLED !== false ? 'Or pay' : 'Pay'} directly by UPI</h2>
@@ -181,7 +196,7 @@ function upiCard() {
   <div style="text-align:center"><div id="upiqr" style="background:${C.UPI_QR_IMAGE ? '#1f2023' : '#fff'};padding:${C.UPI_QR_IMAGE ? 0 : 8}px;border-radius:12px;overflow:hidden;width:220px;height:220px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="Google Pay UPI QR code for ${esc(C.UPI_ID)}" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
   ${C.UPI_QR_IMAGE ? `<p style="margin:8px 0 0"><b>Enter ${esc(C.PRICE_LABEL)} as the amount</b></p>` : `<p class="sub" style="margin:8px 0 0;font-size:13px">Amount is filled in for you</p>`}</div>
   <div><p>UPI ID: <b id="upiid">${esc(C.UPI_ID)}</b> <button class="sec" style="padding:4px 12px;font-size:13px" id="upicp">Copy</button></p>
-  <p><a class="btn" href="${esc(upiLink())}">Open my UPI app</a> <small class="sub">(on your phone)</small></p></div></div>
+  ${upiButtons()}</div></div>
   <ol><li>Scan the QR or pay <b>${esc(C.PRICE_LABEL)}</b> to the UPI ID above.</li>
   <li>Send the UPI transaction ID (or a screenshot) and your sign-in email <b>${esc(user.email)}</b>${C.UPI_CONTACT ? ` to <b>${esc(C.UPI_CONTACT)}</b>` : ' to your trainer'}.</li>
   <li>Your trainer unlocks the course, usually within a few hours. Then click "I have already paid".</li></ol>
