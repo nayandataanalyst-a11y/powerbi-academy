@@ -321,11 +321,12 @@ async function homeView() {
 function lessonView(id) {
   const l = LESSONS.find(x => x.id === id); if (!l) return homeView();
   const idx = LESSONS.indexOf(l), prev = LESSONS[idx - 1], next = LESSONS[idx + 1], done = progress.has(id);
-  shell('home', `<p><a href="#/home">&lsaquo; All lessons</a></p><div class="card lesson-body"><h1>${lessonNo(l)}. ${esc(l.title)}</h1><p class="sub">${l.mins} minutes</p>${l.html}
+  shell('home', `<p><a href="#/home">&lsaquo; All lessons</a></p><div class="card lesson-body"><h1>${lessonNo(l)}. ${esc(l.title)}</h1><p class="sub">${l.mins} minutes</p>${videoBlock(l)}${l.html}
   <div class="row"><span>${prev?`<a class="btn sec" href="#/lesson/${prev.id}">&lsaquo; Previous</a>`:''}</span>
   <button id="mark" ${done?'class="sec"':''}>${done?'Completed (undo)':'Mark as completed'}</button>
   <span>${next?`<a class="btn" href="#/lesson/${next.id}">Next &rsaquo;</a>`:`<a class="btn" href="#/quiz">Take the quiz</a>`}</span></div></div>`);
   bindLessonFiles(document.querySelector('.lesson-body'));
+  bindVideo(document.querySelector('.lesson-body'));
   $('mark').onclick = async () => {
     $('mark').disabled = true;
     const r = done ? await sb.from('lesson_progress').delete().eq('user_id', user.id).eq('lesson_id', id)
