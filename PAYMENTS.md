@@ -43,7 +43,7 @@ ever sees the public Razorpay key id and PayPal client id.
    - `PAYPAL_WEBHOOK_ID` (step 10)
    - `PAYPAL_PRICE_USD` (for example `59.00`)
    - `PAYPAL_ENV` (`sandbox` while testing, `live` when ready)
-   - `ALLOWED_ORIGINS` (your site, for example `https://nayandataanalyst-a11y.github.io`)
+   - `ALLOWED_ORIGINS` (your site, for example `https://jayvanibi.in`)
 6. **Deploy functions.** With the Supabase CLI:
    `supabase functions deploy create-order verify-payment razorpay-webhook paypal-create-order paypal-capture-order paypal-webhook`
    (`supabase/config.toml` turns off the gateway JWT check because each function checks its caller itself.)
@@ -93,8 +93,8 @@ The sign-up form asks for the email twice, sends a confirmation link, and offers
 
 Supabase settings this needs (Authentication):
 - **Sign In / Providers > Email**: turn on **Confirm email**.
-- **URL Configuration**: Site URL `https://nayandataanalyst-a11y.github.io/powerbi-academy/`,
-  and add the Redirect URL `https://nayandataanalyst-a11y.github.io/powerbi-academy/**`
+- **URL Configuration**: Site URL `https://jayvanibi.in/`,
+  and add the Redirect URL `https://jayvanibi.in/**`
   (plus `http://localhost:8000/**` for local testing).
 - Supabase's built-in email sender is for testing only and sends just a few emails
   an hour. For real students, set up custom SMTP (Authentication > Emails > SMTP Settings),
