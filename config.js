@@ -4,10 +4,17 @@ window.CONFIG = {
   SUPABASE_URL: "https://wtxqqkrfunjktwkbydhk.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_zx-M9OxrdBR0NfhXyALTFg_k71jqnHC",
   COURSE_NAME: "Jayvani BI Academy",
+  SESSION_NAME: "Power BI Business-First Demo Session",
   TRAINER: "Nayan Dholakia",
+  // Trainer links shown in the footer and on the certificate page.
+  LINKEDIN_URL: "https://www.linkedin.com/in/nayan-dholakia/",
+  YOUTUBE_URL: "https://www.youtube.com/@ProblemSolvedWithNayan",
   // Shown on the enrol page only. The amount actually charged is set on the server
   // (COURSE_PRICE_PAISE secret in Supabase), so keep the two in step.
-  PRICE_LABEL: "₹1,499",
+  PRICE_LABEL: "₹11",
+  // Optional: the regular price, shown crossed out next to the promotional price. "" hides it.
+  REGULAR_PRICE_LABEL: "₹1,499",
+  OFFER_NOTE: "Promotional demo session price",
   // Set to false to hide the Razorpay button (for example while waiting for KYC).
   RAZORPAY_ENABLED: false,
   // Manual UPI (Google Pay, PhonePe, Paytm...). Students pay you directly, then send
@@ -15,7 +22,7 @@ window.CONFIG = {
   // Set UPI_ID to "" to switch this off once Razorpay is live.
   UPI_ID: "nayan.grems@okhdfcbank",
   UPI_NAME: "Nayan Dholakia",
-  UPI_AMOUNT: "1499.00",
+  UPI_AMOUNT: "11.00",
   UPI_CONTACT: "WhatsApp +91 6352740074", // shown to students as where to send proof
   UPI_WHATSAPP: "916352740074", // country code + number, digits only; adds a "Send proof on WhatsApp" button
   UPI_QR_IMAGE: "upi-qr.jpg", // optional: path to your own QR image (e.g. "upi-qr.png"); leave empty to generate one

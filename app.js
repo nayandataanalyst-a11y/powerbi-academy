@@ -40,14 +40,28 @@ window.addEventListener('hashchange', () => user && profile && enrolled && route
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div>
-  <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
-  <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>`;
+  <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
+  <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   if ($('va')) $('va').onchange = e => {
     viewAs = e.target.value; try { sessionStorage.setItem('viewAs', viewAs); } catch (x) {}
     const target = viewAs === 'student' ? '#/home' : '#/trainer';
     if (location.hash === target) route(); else location.hash = target;
   };
+}
+const SITE_NAME = () => C.SESSION_NAME || C.COURSE_NAME;
+function trainerLinks(cls = 'btn sec') {
+  return [C.LINKEDIN_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">Connect on LinkedIn</a>`,
+          C.YOUTUBE_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">Subscribe on YouTube</a>`].filter(Boolean).join(' ');
+}
+function footer() {
+  if (!C.LINKEDIN_URL && !C.YOUTUBE_URL) return '';
+  return `<footer class="foot"><span>Enjoyed the session? Connect with ${esc(C.TRAINER)} and share your review:</span>
+  ${C.LINKEDIN_URL ? `<a target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">LinkedIn</a>` : ''}
+  ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}</footer>`;
+}
+function priceTag() {
+  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(C.PRICE_LABEL)}</b>${C.REGULAR_PRICE_LABEL ? ` <s class="sub" style="font-size:16px">${esc(C.REGULAR_PRICE_LABEL)}</s>` : ''}${C.OFFER_NOTE ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(C.OFFER_NOTE)}</span>` : ''}</p>`;
 }
 function route() {
   const h = location.hash.replace('#/', '') || 'home';
@@ -56,6 +70,7 @@ function route() {
   if (page === 'quiz') return quizView();
   if (page === 'homework') return homeworkView();
   if (page === 'certificate') return certView();
+  if (page === 'slides') return slidesView(+arg || 1);
   if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs);
   return homeView();
 }
@@ -64,7 +79,7 @@ function route() {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub">Trainer: ${esc(C.TRAINER)}</p>
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())} &middot; Trainer: ${esc(C.TRAINER)}</p>${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(C.PRICE_LABEL)}</b></p>` : ''}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
@@ -72,7 +87,7 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   ${up?'<p class="sub" style="font-size:13px">We will email you a confirmation link. You must click it before you can sign in, so please double-check your email address.</p>':''}
   <div class="err ${note && noteOk?'ok':''}" id="err">${esc(note)}</div><button type="submit">${up?'Create account':reset?'Email me a reset link':'Sign in'}</button>
   <div id="extra"></div>
-  <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p></form></div></main>`;
+  <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p></form></div></main>${footer()}`;
   if (prefill) $('em').value = prefill;
   $('sw').onclick = e => { e.preventDefault(); authView(up || reset ? 'in' : 'up'); };
   if ($('fg')) $('fg').onclick = e => { e.preventDefault(); authView('reset'); };
@@ -151,11 +166,11 @@ async function enrolView(note = '') {
   const { data: outline } = await sb.rpc('course_outline');
   $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div><nav></nav>
   <div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
-  <main><h1>Enrol in ${esc(C.COURSE_NAME)}</h1><p class="sub">Trainer: ${esc(C.TRAINER)}</p>
-  <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
-  <li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
+  <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub">${esc(C.COURSE_NAME)} &middot; Trainer: ${esc(C.TRAINER)}</p>
+  <div class="card"><h2>What you get in this demo session</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
+  <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
-  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Students in India</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">one-time payment</small></p>
+  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Students in India</h2>${priceTag()}<p class="sub">One-time payment</p>
   <button id="pay">Pay with UPI, card or netbanking</button>
   <p class="sub" style="font-size:13px">Processed securely by Razorpay. You get access instantly.</p></div>` : ''}
   ${C.UPI_ID ? upiCard() : ''}
@@ -163,7 +178,7 @@ async function enrolView(note = '') {
   <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
   <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
   <p><button class="sec" id="chk">I have already paid</button></p>
-  <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p></main>`;
+  <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p></main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   $('chk').onclick = () => start();
   if ($('pay')) $('pay').onclick = startPayment;
@@ -171,7 +186,7 @@ async function enrolView(note = '') {
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
 }
 function upiLink(prefix = 'upi://pay') {
-  const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: C.UPI_AMOUNT, cu: 'INR', tn: 'Jayvani BI Academy enrolment' });
+  const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: C.UPI_AMOUNT, cu: 'INR', tn: 'Jayvani BI Academy demo session' });
   return prefix + '?' + p.toString().replace(/\+/g, '%20').replace(/%40/g, '@');
 }
 // A plain upi:// link opens whichever app the device picked as default (often WhatsApp,
@@ -191,7 +206,7 @@ function upiButtons() {
 }
 function upiCard() {
   return `<div class="card"><h2>${C.RAZORPAY_ENABLED !== false ? 'Or pay' : 'Pay'} directly by UPI</h2>
-  <p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">Google Pay, PhonePe, Paytm or any UPI app</small></p>
+  ${priceTag()}<p class="sub">Google Pay, PhonePe, Paytm or any UPI app</p>
   <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
   <div style="text-align:center"><div id="upiqr" style="background:${C.UPI_QR_IMAGE ? '#1f2023' : '#fff'};padding:${C.UPI_QR_IMAGE ? 0 : 8}px;border-radius:12px;overflow:hidden;width:220px;height:220px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="Google Pay UPI QR code for ${esc(C.UPI_ID)}" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
   ${C.UPI_QR_IMAGE ? `<p style="margin:8px 0 0"><b>Enter ${esc(C.PRICE_LABEL)} as the amount</b></p>` : `<p class="sub" style="margin:8px 0 0;font-size:13px">Amount is filled in for you</p>`}</div>
@@ -200,7 +215,7 @@ function upiCard() {
   <ol><li>Scan the QR or pay <b>${esc(C.PRICE_LABEL)}</b> to the UPI ID above.</li>
   <li>Send the UPI transaction ID (or a screenshot) and your sign-in email <b>${esc(user.email)}</b>${C.UPI_CONTACT ? ` to <b>${esc(C.UPI_CONTACT)}</b>` : ' to your trainer'}.</li>
   <li>Your trainer unlocks the course, usually within a few hours. Then click "I have already paid".</li></ol>
-  ${C.UPI_WHATSAPP ? `<p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(`Hi, I paid ${C.PRICE_LABEL} by UPI for ${C.COURSE_NAME}.\nAccount email: ${user.email}\nUPI transaction ID: `)}">Send payment proof on WhatsApp</a></p>` : ''}</div>`;
+  ${C.UPI_WHATSAPP ? `<p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(`Hi, I paid ${C.PRICE_LABEL} by UPI for the ${SITE_NAME()}.\nAccount email: ${user.email}\nUPI transaction ID: `)}">Send payment proof on WhatsApp</a></p>` : ''}</div>`;
 }
 function upiQr() {
   $('upicp').onclick = async () => { try { await navigator.clipboard.writeText(C.UPI_ID); $('upicp').textContent = 'Copied'; } catch (e) {} };
@@ -245,7 +260,7 @@ async function startPayment() {
     const o = await callFn('create-order');
     const rzp = new Razorpay({
       key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
-      name: C.COURSE_NAME, description: 'Course enrolment',
+      name: C.COURSE_NAME, description: 'Demo session enrolment',
       prefill: { name: profile.full_name || '', email: user.email },
       theme: { color: '#38c8ff' },
       handler: async resp => {
@@ -273,9 +288,10 @@ async function homeView() {
   const done = LESSONS.filter(l => progress.has(l.id)).length, pct = Math.round(done / LESSONS.length * 100);
   const { data: at } = await sb.from('attempts').select('score,total,finished_at').eq('user_id', user.id).not('finished_at', 'is', null).order('score', { ascending: false }).limit(1);
   const best = at && at[0] ? `${at[0].score} / ${at[0].total}` : 'not taken yet';
-  shell('home', `<h1>Welcome, ${esc((profile.full_name || '').split(' ')[0] || 'student')}</h1><p class="sub">Business problem first. Dashboard second.</p>
+  shell('home', `<h1>Welcome, ${esc((profile.full_name || '').split(' ')[0] || 'student')}</h1><p class="sub">${esc(SITE_NAME())} &middot; Business problem first. Dashboard second.</p>
   <div class="card"><b>Your progress: ${done} of ${LESSONS.length} lessons</b><div class="bar"><i style="width:${pct}%"></i></div><span class="sub">Best quiz score: ${best}</span></div>
   <div class="grid">${LESSONS.map(l => `<a class="lesson" href="#/lesson/${l.id}"><b>${l.id}. ${esc(l.title)}</b>${progress.has(l.id)?'<span class="tag done">Done</span>':''}<br><small>${l.mins} min</small></a>`).join('')}
+  <a class="lesson" href="#/slides"><b>Interactive training slides</b><br><small>Click through the full deck inside the portal</small></a>
   <a class="lesson" href="#/quiz"><b>Final quiz</b><br><small>10 questions &middot; instant feedback &middot; score saved</small></a></div>`);
 }
 
@@ -364,7 +380,8 @@ async function trainerView() {
   const hist = a.data.slice(0, 30).map(x => `<tr><td>${name(x.user_id)}</td><td>${x.score} / ${x.total}</td><td>${fmt(x.finished_at)}</td></tr>`).join('');
   $('app').querySelector('main').innerHTML = `<h1>Trainer view</h1><p class="sub">${students.length} student(s)</p>
   <div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Access</th><th>Lessons done</th><th>Quiz attempts</th><th>Best score</th><th>Last attempt</th></tr>${rows || '<tr><td colspan="7">No students yet.</td></tr>'}</table></div>
-  <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>`;
+  <div class="card scroll"><h2>Recent quiz attempts</h2><table><tr><th>Student</th><th>Score</th><th>Finished</th></tr>${hist || '<tr><td colspan="3">None yet.</td></tr>'}</table></div>${slidesUploadCard()}`;
+  bindSlidesUpload();
   document.querySelectorAll('.gv').forEach(x => x.onclick = async ev => {
     ev.preventDefault();
     const r = await sb.from('enrolments').insert({ user_id: x.dataset.u, source: 'manual' });
@@ -420,6 +437,127 @@ async function trainerSubs() {
   bindDownloads();
 }
 
+/* ---------- slides (view only) ---------- */
+// The deck is stored as images in the private course-files bucket (slides/ folder), with
+// manifest.json describing the clickable areas: slide jumps (Prev, Menu, Next...) and
+// "reveal" buttons. Each slide has a "before" image with the hidden answers removed and a
+// "-full" image; a reveal copies just that region of the full image on top.
+// Images are fetched with short-lived signed URLs, so there is no file to download, but
+// anyone can still take a screenshot of what is on screen.
+const SLIDE_DIR = 'slides/';
+let DECK = null;
+const pad2 = n => String(n).padStart(2, '0');
+async function loadDeck(force) {
+  if (DECK && !force && Date.now() - DECK.at < 50 * 60 * 1000) return DECK;
+  const { data: blob, error } = await sb.storage.from('course-files').download(SLIDE_DIR + 'manifest.json');
+  if (error) throw new Error(/not.?found|404|Object/i.test(error.message || '') ? 'missing' : error.message);
+  const man = JSON.parse(await blob.text());
+  const paths = man.slides.flatMap((_, i) => [SLIDE_DIR + `slide-${pad2(i + 1)}.webp`, SLIDE_DIR + `slide-${pad2(i + 1)}-full.webp`]);
+  const { data: urls, error: e2 } = await sb.storage.from('course-files').createSignedUrls(paths, 3600);
+  if (e2) throw new Error(e2.message);
+  const u = Object.fromEntries(urls.map(x => [x.path, x.signedUrl]));
+  DECK = { at: Date.now(), man, base: i => u[paths[i * 2]], full: i => u[paths[i * 2 + 1]] };
+  return DECK;
+}
+function watermark() {
+  const t = esc((profile.full_name ? profile.full_name + ' · ' : '') + user.email);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="220"><text x="210" y="110" fill="white" fill-opacity="0.13" font-family="Arial" font-size="16" text-anchor="middle" transform="rotate(-24 210 110)">${t}</text></svg>`;
+  return `url('data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg).replace(/'/g, '%27')}')`;
+}
+const pct = v => (v * 100).toFixed(3) + '%';
+function boxStyle(b) { return `left:${pct(b[0])};top:${pct(b[1])};width:${pct(b[2])};height:${pct(b[3])}`; }
+function revealStyle(b, url) {
+  const [x, y, w, h] = b, px = w < 1 ? x / (1 - w) : 0, py = h < 1 ? y / (1 - h) : 0;
+  return `${boxStyle(b)};background-image:url('${url}');background-size:${(100 / w).toFixed(3)}% ${(100 / h).toFixed(3)}%;background-position:${pct(px)} ${pct(py)}`;
+}
+let slideState = { n: 1, shown: new Set(), keys: null };
+async function slidesView(n) {
+  const already = $('stage');
+  if (!already) shell('slides', '<p class="sub">Loading slides...</p>');
+  let d;
+  try { d = await loadDeck(); }
+  catch (e) {
+    const main = $('app').querySelector('main');
+    main.innerHTML = `<h1>Training slides</h1><div class="card">${e.message === 'missing'
+      ? (profile.role === 'trainer' ? 'No slides uploaded yet. Upload them from the Trainer page (Course slides).' : 'The slides will appear here soon.')
+      : 'Could not load the slides. ' + esc(e.message)}</div>`;
+    return;
+  }
+  const count = d.man.slides.length;
+  n = Math.min(Math.max(1, n), count);
+  if (slideState.n !== n) slideState = { n, shown: new Set(), keys: slideState.keys };
+  const s = d.man.slides[n - 1], i = n - 1;
+  const hot = s.links.map(l => `<button class="hs" data-to="${l.to + 1}" style="${boxStyle(l.box)}" aria-label="Go to slide ${l.to + 1}"></button>`).join('')
+    + s.reveals.map((r, k) => r.trigger ? `<button class="hs rv" data-r="${k}" style="${boxStyle(r.trigger)}" aria-label="Reveal"></button>` : '').join('');
+  const shown = [...slideState.shown].flatMap(k => s.reveals[k].show.map(b => `<div class="rvl" style="${revealStyle(b, d.full(i))}"></div>`)).join('');
+  const inner = `<div class="stage" id="stage" style="background-image:url('${d.base(i)}')">${shown}${hot}<div class="wm" style="background-image:${watermark()}"></div></div>
+  <div class="deckbar"><button class="sec" id="sp" ${n === 1 ? 'disabled' : ''}>&lsaquo; Prev</button>
+  <span>Slide ${n} / ${count}</span>
+  <button class="sec" id="sfs">Full screen</button>${s.reveals.length ? '<button class="sec" id="srs">Hide answers</button>' : ''}
+  <button id="sn" ${n === count ? 'disabled' : ''}>Next &rsaquo;</button></div>`;
+  // Keep #deck itself in place between slides so full screen stays on.
+  if (already && $('deck')) $('deck').innerHTML = inner;
+  else {
+    $('app').querySelector('main').innerHTML = `<h1>Training slides</h1><p class="sub">Click the buttons on the slides just like in PowerPoint. Use the arrow keys to move, F for full screen. The slides are for viewing in the portal only.</p><div class="deck" id="deck">${inner}</div>`;
+    ['contextmenu', 'dragstart', 'selectstart'].forEach(ev => $('deck').addEventListener(ev, e => e.preventDefault()));
+  }
+  const deck = $('deck'), stage = $('stage');
+  const go = m => { if (m !== n && m >= 1 && m <= count) { history.replaceState(null, '', '#/slides/' + m); slidesView(m); } };
+  deck.querySelectorAll('.hs[data-to]').forEach(b => b.onclick = () => go(+b.dataset.to));
+  deck.querySelectorAll('.hs.rv').forEach(b => b.onclick = () => {
+    const k = +b.dataset.r; if (slideState.shown.has(k)) return;
+    slideState.shown.add(k);
+    s.reveals[k].show.forEach(x => b.insertAdjacentHTML('beforebegin', `<div class="rvl in" style="${revealStyle(x, d.full(i))}"></div>`));
+  });
+  $('sp').onclick = () => go(n - 1); $('sn').onclick = () => go(n + 1);
+  if ($('srs')) $('srs').onclick = () => { slideState.shown.clear(); stage.querySelectorAll('.rvl').forEach(x => x.remove()); };
+  $('sfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : (deck.requestFullscreen || deck.webkitRequestFullscreen || (() => {})).call(deck);
+  let tx = null;
+  stage.ontouchstart = e => { tx = e.touches[0].clientX; };
+  stage.ontouchend = e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) go(dx < 0 ? n + 1 : n - 1); };
+  if (!slideState.keys) {
+    slideState.keys = e => {
+      if (!$('stage') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+      const cur = slideState.n;
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go2(cur + 1); }
+      else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go2(cur - 1); }
+      else if (e.key === 'f' || e.key === 'F') $('sfs')?.click();
+    };
+    const go2 = m => { if (DECK && m >= 1 && m <= DECK.man.slides.length) { history.replaceState(null, '', '#/slides/' + m); slidesView(m); } };
+    document.addEventListener('keydown', slideState.keys);
+  }
+  // warm the cache for the next slide
+  if (n < count) { new Image().src = d.base(i + 1); }
+  if (s.reveals.length) { new Image().src = d.full(i); }
+}
+
+/* trainer: upload the slide images and manifest.json produced from the PPTX */
+function slidesUploadCard() {
+  return `<div class="card"><h2>Course slides</h2>
+  <p class="sub" style="margin-bottom:10px">Select <b>all</b> files from the <b>slides</b> folder (the .webp images and manifest.json) and click Upload. Uploading again replaces the old slides.</p>
+  <input type="file" id="sfiles" multiple accept=".webp,.png,.jpg,.json">
+  <button id="sup">Upload slides</button> <a class="btn sec" href="#/slides">Open slides</a><div class="err" id="serr"></div></div>`;
+}
+function bindSlidesUpload() {
+  if (!$('sup')) return;
+  $('sup').onclick = async () => {
+    const files = [...$('sfiles').files], er = $('serr'); er.className = 'err';
+    if (!files.some(f => f.name === 'manifest.json')) { er.textContent = 'manifest.json is missing. Select every file in the slides folder.'; return; }
+    const bad = files.find(f => !/^(slide-\d{2}(-full)?\.(webp|png|jpg)|manifest\.json)$/.test(f.name));
+    if (bad) { er.textContent = `"${bad.name}" is not a slide file. Select only the files from the slides folder.`; return; }
+    $('sup').disabled = true;
+    // images first, manifest last, so students never see a manifest without its images
+    files.sort((a, b) => (a.name === 'manifest.json') - (b.name === 'manifest.json'));
+    for (let k = 0; k < files.length; k++) {
+      er.className = 'err ok'; er.textContent = `Uploading ${k + 1} of ${files.length}...`;
+      const f = files[k];
+      const r = await sb.storage.from('course-files').upload(SLIDE_DIR + f.name, f, { upsert: true, contentType: f.type || (f.name.endsWith('.json') ? 'application/json' : 'image/webp') });
+      if (r.error) { er.className = 'err'; er.textContent = `${f.name}: ${r.error.message}`; $('sup').disabled = false; return; }
+    }
+    DECK = null; er.className = 'err ok'; er.textContent = `Done. ${files.length} files uploaded.`; $('sup').disabled = false;
+  };
+}
+
 /* ---------- certificate ---------- */
 async function certView() {
   shell('cert', '<p class="sub">Checking...</p>');
@@ -428,15 +566,21 @@ async function certView() {
   const main = $('app').querySelector('main');
   const eligible = best && best.score >= 8 && done === LESSONS.length, preview = !eligible && profile.role === 'trainer';
   if (!eligible && !preview) {
-    main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${best && best.score >= 8 ? '&#10003;' : '&#10007;'} Score at least 8 / 10 on the quiz (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>`;
+    main.innerHTML = `<h1>Certificate</h1><div class="card"><p>To earn your certificate:</p><ul><li>${done === LESSONS.length ? '&#10003;' : '&#10007;'} Complete all ${LESSONS.length} lessons (${done} done)</li><li>${best && best.score >= 8 ? '&#10003;' : '&#10007;'} Score at least 8 / 10 on the quiz (best: ${best ? best.score + ' / ' + best.total : 'not taken yet'})</li></ul></div>${reviewCard()}`;
     return;
   }
   const b = preview ? { score: 10, total: 10, finished_at: new Date().toISOString() } : best;
   const when = new Date(b.finished_at).toLocaleDateString([], { dateStyle: 'long' });
-  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate only after completing all lessons and scoring 8/10 or more.</p>' : ''}<div class="cert" id="cert"><div class="shine"></div><div class="seal" title="Click for a surprise"><span>&#9733;</span><small>CERTIFIED</small></div><div class="c1 a1">Certificate of Completion</div><div class="c2 a2">This certifies that</div><div class="c3 a3">${esc(profile.full_name || profile.email)}</div><div class="c2 a4">has successfully completed the course</div><div class="c4 a5">${esc(C.COURSE_NAME)}</div><div class="c2 a6">with a quiz score of <b class="score" data-s="${b.score}">${b.score}</b> / ${b.total}</div><div class="c5 a7">${when}</div><div class="c6 a8"><svg class="sig" viewBox="0 0 220 50"><path d="M5 36 C20 4 30 4 36 30 S56 46 63 20 S86 4 93 30 S121 40 131 18 S161 10 171 32 S196 38 215 20"/></svg><div class="tn">${esc(C.TRAINER)}</div><div class="tl">Trainer | Power Platform Team Lead | Power BI Developer</div><div class="te">10 years of experience with a Microsoft Solutions Partner</div></div></div><p style="text-align:center"><button id="replay" class="sec">Replay animation</button> <button onclick="window.print()">Print or save as PDF</button></p>`;
+  main.innerHTML = `${preview ? '<p class="sub" style="text-align:center">Trainer preview with a sample score. Students see their own certificate only after completing all lessons and scoring 8/10 or more.</p>' : ''}<div class="cert" id="cert"><div class="shine"></div><div class="seal" title="Click for a surprise"><span>&#9733;</span><small>CERTIFIED</small></div><div class="c1 a1">Certificate of Completion</div><div class="c2 a2">This certifies that</div><div class="c3 a3">${esc(profile.full_name || profile.email)}</div><div class="c2 a4">has successfully completed the</div><div class="c4 a5">${esc(SITE_NAME())}</div><div class="c2 a5">${esc(C.COURSE_NAME)}</div><div class="c2 a6">with a quiz score of <b class="score" data-s="${b.score}">${b.score}</b> / ${b.total}</div><div class="c5 a7">${when}</div><div class="c6 a8"><svg class="sig" viewBox="0 0 220 50"><path d="M5 36 C20 4 30 4 36 30 S56 46 63 20 S86 4 93 30 S121 40 131 18 S161 10 171 32 S196 38 215 20"/></svg><div class="tn">${esc(C.TRAINER)}</div><div class="tl">Trainer | Power Platform Team Lead | Power BI Developer</div><div class="te">10 years of experience with a Microsoft Solutions Partner</div></div></div><p style="text-align:center"><button id="replay" class="sec">Replay animation</button> <button onclick="window.print()">Print or save as PDF</button></p>${reviewCard()}`;
   certFx();
 }
 
+function reviewCard() {
+  if (!C.LINKEDIN_URL && !C.YOUTUBE_URL) return '';
+  return `<div class="card review"><h2>Connect and share your review</h2>
+  <p>Did this demo session help you think business-first? Connect with ${esc(C.TRAINER)} on LinkedIn and share a short review of what you learned, or leave a comment on YouTube. Your feedback helps other learners find the course.</p>
+  <p style="display:flex;gap:10px;flex-wrap:wrap">${trainerLinks()}</p></div>`;
+}
 function certFx() {
   const c = $('cert'); if (!c) return;
   c.onmousemove = e => {
