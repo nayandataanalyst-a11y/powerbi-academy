@@ -38,7 +38,7 @@ ever sees the public Razorpay key id and PayPal client id.
    - `RAZORPAY_KEY_ID` (starts with `rzp_test_` or `rzp_live_`)
    - `RAZORPAY_KEY_SECRET`
    - `RAZORPAY_WEBHOOK_SECRET` (any long random string; use the same one in step 7)
-   - `COURSE_PRICE_PAISE` (price in paise, so ₹4,999 is `499900`)
+   - `COURSE_PRICE_PAISE` (price in paise: ₹11 is `1100`, ₹1,499 is `149900`)
    - `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` (step 10)
    - `PAYPAL_WEBHOOK_ID` (step 10)
    - `PAYPAL_PRICE_USD` (for example `59.00`)
@@ -99,3 +99,35 @@ Supabase settings this needs (Authentication):
 - Supabase's built-in email sender is for testing only and sends just a few emails
   an hour. For real students, set up custom SMTP (Authentication > Emails > SMTP Settings),
   for example with Resend, Brevo or Zoho Mail.
+
+## Demo session price (₹11)
+
+The site is currently sold as a promotional demo session. To change the price, keep
+these in step:
+- `config.js`: `PRICE_LABEL` (shown), `REGULAR_PRICE_LABEL` (crossed out, `""` hides it),
+  `OFFER_NOTE`, `UPI_AMOUNT` (`"11.00"`), and `SESSION_NAME`.
+- Supabase secret `COURSE_PRICE_PAISE` = `1100` (what Razorpay actually charges).
+
+## Training slides (view only)
+
+The PowerPoint deck is shown on the **Slides** page to enrolled students only.
+It is stored as images in the private `course-files` bucket under `slides/`
+(`slide-01.webp`, `slide-01-full.webp`, ..., `manifest.json`) and loaded with
+signed URLs that expire after an hour. The viewer keeps the deck's clickable
+buttons (Prev, Menu, Next, section jumps, "Reveal answer" and quiz answers),
+has no download link, blocks right-click and dragging, and shows the student's
+name and email as a faint watermark. Screenshots are still possible: this stops
+easy downloading, not copying of what is on screen.
+
+To update the slides: run `scripts/pptx-to-slides.sh deck.pptx slides` (needs
+LibreOffice), then in the portal open **Trainer > Course slides**, select every
+file in the `slides` folder and click **Upload slides**. Do not commit the slide
+images to this public repo.
+
+What images cannot keep: fade-in animation timing (reveals simply fade in),
+typing into the deck's text boxes, and any video or sound.
+
+## Trainer links
+
+`LINKEDIN_URL` and `YOUTUBE_URL` in `config.js` add a footer on every page and a
+"Connect and share your review" card on the certificate page. Set either to `""` to hide it.

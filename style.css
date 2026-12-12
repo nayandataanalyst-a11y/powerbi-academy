@@ -74,3 +74,25 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 @keyframes glow{0%,100%{box-shadow:0 20px 60px #0008}50%{box-shadow:0 20px 70px #f2c81177}}
 @media (prefers-reduced-motion:reduce){.cert,.cert *{animation:none!important;transition:none!important}.cert .sig path{stroke-dashoffset:0!important}}
 @media print{.cert,.cert *{animation:none!important;transform:none!important}.cert .sig path{stroke-dashoffset:0!important}#confetti,.cert .shine{display:none!important}}
+
+/* slide viewer */
+.deck{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.stage{position:relative;width:100%;aspect-ratio:16/9;background:#071230 center/100% 100% no-repeat;border-radius:12px;overflow:hidden;border:1px solid var(--edge)}
+.stage .hs{position:absolute;background:transparent;border:0;padding:0;margin:0;border-radius:8px;cursor:pointer;z-index:3}
+.stage .hs:hover,.stage .hs:focus-visible{outline:2px solid #38c8ffaa;outline-offset:1px}
+.stage .rvl{position:absolute;background-repeat:no-repeat;z-index:2;pointer-events:none}
+.stage .rvl.in{animation:rvin .4s ease}
+@keyframes rvin{from{opacity:0}to{opacity:1}}
+.stage .wm{position:absolute;inset:0;pointer-events:none;z-index:4}
+.deckbar{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;flex-wrap:wrap;color:var(--grey)}
+.deckbar button{padding:7px 18px;font-size:15px}
+.deck:fullscreen{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+.deck:fullscreen .stage{width:min(100%,calc((100vh - 80px) * 16 / 9));border-radius:0;border:0}
+.deck:-webkit-full-screen{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}
+.deck:-webkit-full-screen .stage{width:min(100%,calc((100vh - 80px) * 16 / 9))}
+@media print{.deck{display:none!important}}
+
+/* trainer links */
+.foot{max-width:920px;margin:10px auto 30px;padding:14px 24px;border-top:1px solid var(--edge);color:var(--grey);font-size:14px;display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center}
+.foot a{font-weight:700}
+@media print{.foot,.review{display:none!important}}
