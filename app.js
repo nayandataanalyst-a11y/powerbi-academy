@@ -25,7 +25,7 @@ window.addEventListener('hashchange', () => user && profile && route());
 
 function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
-  $('app').innerHTML = `<header><div class="brand">Power <span>BI</span> Academy</div>
+  $('app').innerHTML = `<header><div class="brand">Jayvani <span>BI</span> Academy</div>
   <nav><a href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a>`:''}</nav>
   <div class="who">${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
