@@ -66,13 +66,46 @@ export function coursePrice(): number {
   return paise;
 }
 
+// Price for international (PayPal) buyers, e.g. PAYPAL_PRICE_USD = "59.00".
+export function paypalPrice(): { value: string; cents: number } {
+  const raw = env("PAYPAL_PRICE_USD").trim();
+  if (!/^\d+(\.\d{2})?$/.test(raw)) throw new Error('PAYPAL_PRICE_USD must look like "59.00"');
+  const cents = Math.round(Number(raw) * 100);
+  if (cents < 100) throw new Error("PAYPAL_PRICE_USD must be at least 1.00");
+  return { value: (cents / 100).toFixed(2), cents };
+}
+
+export function paypalBase(): string {
+  return Deno.env.get("PAYPAL_ENV") === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+}
+
+export async function paypal(path: string, init: RequestInit = {}): Promise<any> {
+  const basic = btoa(`${env("PAYPAL_CLIENT_ID")}:${env("PAYPAL_CLIENT_SECRET")}`);
+  const tok = await fetch(`${paypalBase()}/v1/oauth2/token`, {
+    method: "POST",
+    headers: { Authorization: `Basic ${basic}`, "Content-Type": "application/x-www-form-urlencoded" },
+    body: "grant_type=client_credentials",
+  });
+  if (!tok.ok) throw new Error(`PayPal auth failed: ${tok.status}`);
+  const { access_token } = await tok.json();
+  const res = await fetch(`${paypalBase()}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${access_token}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`PayPal ${path} failed: ${res.status} ${body?.name ?? ""} ${body?.message ?? ""}`);
+  return body;
+}
+
 // The single place that turns a confirmed payment into an enrolment.
-// Called by verify-payment and by the webhook; safe to call twice for the same order.
-export async function markPaid(db: SupabaseClient, orderId: string, paymentId: string, amount: number): Promise<{ ok: boolean; reason?: string }> {
+// Called by the verify/capture functions and by both webhooks; safe to call twice.
+export async function markPaid(
+  db: SupabaseClient, orderId: string, paymentId: string, amount: number, currency: string,
+): Promise<{ ok: boolean; reason?: string }> {
   const { data: order, error } = await db.from("orders").select("*").eq("id", orderId).maybeSingle();
   if (error) throw error;
   if (!order) return { ok: false, reason: "unknown order" };
-  if (amount !== order.amount) return { ok: false, reason: "amount mismatch" };
+  if (amount !== order.amount || currency.toUpperCase() !== order.currency) return { ok: false, reason: "amount mismatch" };
 
   if (order.status !== "paid") {
     const { error: e1 } = await db.from("orders")
@@ -81,7 +114,11 @@ export async function markPaid(db: SupabaseClient, orderId: string, paymentId: s
     if (e1) throw e1;
   }
   const { error: e2 } = await db.from("enrolments")
-    .upsert({ user_id: order.user_id, source: "razorpay", order_id: orderId }, { onConflict: "user_id", ignoreDuplicates: true });
+    .upsert({ user_id: order.user_id, source: order.provider, order_id: orderId }, { onConflict: "user_id", ignoreDuplicates: true });
   if (e2) throw e2;
   return { ok: true };
+}
+
+export function toCents(value: string): number {
+  return Math.round(Number(value) * 100);
 }

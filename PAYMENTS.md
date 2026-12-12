@@ -1,7 +1,9 @@
-# Paid enrolment setup (Razorpay + Supabase)
+# Paid enrolment setup (Razorpay, PayPal and Supabase)
 
 Students sign up for free, but they only see lessons, the quiz, homework and the
 handout after paying (or after the trainer gives them free access).
+Students in India pay in INR through **Razorpay**; international students pay in
+USD through **PayPal**.
 
 ## How it stays secure
 
@@ -11,11 +13,14 @@ handout after paying (or after the trainer gives them free access).
 | Pay | Razorpay Checkout popup | Card and UPI details go straight to Razorpay. |
 | Confirm | `verify-payment` Edge Function | Checks the HMAC signature with the secret key, then asks Razorpay that the payment is captured and the amount matches. |
 | Backup confirm | `razorpay-webhook` Edge Function | Enrols students who closed the tab mid-payment. Checks the webhook signature. |
+| PayPal order | `paypal-create-order` Edge Function | USD price comes from a server secret. |
+| PayPal capture | `paypal-capture-order` Edge Function | The money is captured on the server, and we enrol only when PayPal reports COMPLETED for the exact amount. |
+| PayPal backup | `paypal-webhook` Edge Function | Handles captures that clear later. Each event is checked with PayPal's signature verification API. |
 | Access | `enrolments` table + RLS | Students can read their own row but never write it. Only the functions (service role) and the trainer (free access only) can. |
 | Content | `lessons` table, private `course-files` bucket | Readable only with an enrolment. |
 
-The secret key and webhook secret live only in Supabase secrets. The browser
-only ever sees the public Razorpay key id.
+Secret keys and webhook secrets live only in Supabase secrets. The browser only
+ever sees the public Razorpay key id and PayPal client id.
 
 ## One-time setup
 
@@ -34,21 +39,34 @@ only ever sees the public Razorpay key id.
    - `RAZORPAY_KEY_SECRET`
    - `RAZORPAY_WEBHOOK_SECRET` (any long random string; use the same one in step 7)
    - `COURSE_PRICE_PAISE` (price in paise, so ₹4,999 is `499900`)
+   - `PAYPAL_CLIENT_ID` and `PAYPAL_CLIENT_SECRET` (step 10)
+   - `PAYPAL_WEBHOOK_ID` (step 10)
+   - `PAYPAL_PRICE_USD` (for example `59.00`)
+   - `PAYPAL_ENV` (`sandbox` while testing, `live` when ready)
    - `ALLOWED_ORIGINS` (your site, for example `https://nayandataanalyst-a11y.github.io`)
 6. **Deploy functions.** With the Supabase CLI:
-   `supabase functions deploy create-order verify-payment razorpay-webhook`
+   `supabase functions deploy create-order verify-payment razorpay-webhook paypal-create-order paypal-capture-order paypal-webhook`
    (`supabase/config.toml` turns off the gateway JWT check because each function checks its caller itself.)
 7. **Webhook.** In Razorpay Dashboard > Webhooks, add
    `https://<project-ref>.supabase.co/functions/v1/razorpay-webhook`
    with the secret from step 5 and the events `payment.captured`, `order.paid` and `payment.failed`.
-8. **Price label.** Set `PRICE_LABEL` in `config.js` to match `COURSE_PRICE_PAISE`.
+8. **Price labels.** In `config.js`, set `PRICE_LABEL` to match `COURSE_PRICE_PAISE`
+   and `PRICE_LABEL_INTL` to match `PAYPAL_PRICE_USD`.
 9. **Test** with Razorpay's test cards or test UPI ID, then switch to live keys
    (new key pair and a new webhook in live mode) when KYC is approved.
+10. **PayPal.** You need a PayPal Business account (Indian accounts can receive
+    international payments). At developer.paypal.com > Apps & Credentials, create an app
+    (Sandbox first) to get the client id and secret. Under that app, add a webhook to
+    `https://<project-ref>.supabase.co/functions/v1/paypal-webhook` for
+    `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED` and `PAYMENT.CAPTURE.DECLINED`,
+    and copy its Webhook ID into `PAYPAL_WEBHOOK_ID`. Put the client id (not the secret)
+    in `PAYPAL_CLIENT_ID` in `config.js` too; leaving it empty hides the PayPal option.
+    For live, repeat with a Live app and set `PAYPAL_ENV` to `live`.
 
 ## Notes
 
 - The old `lessons.js` and PDF were public on GitHub Pages and are still in this
   repo's git history. Anyone who saved them keeps them; rewriting history only helps
   against people who have not looked yet.
-- Refunds are done from the Razorpay dashboard. To also remove access, delete the
+- Refunds are done from the Razorpay or PayPal dashboard. To also remove access, delete the
   student's row in `enrolments` from the Supabase Table Editor.

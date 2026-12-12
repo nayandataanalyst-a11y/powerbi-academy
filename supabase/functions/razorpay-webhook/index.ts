@@ -14,7 +14,7 @@ Deno.serve(async (req) => {
     if (event.event === "payment.captured" || event.event === "order.paid") {
       const p = event.payload?.payment?.entity;
       if (p?.order_id && p.status === "captured") {
-        const r = await markPaid(admin(), p.order_id, p.id, p.amount);
+        const r = await markPaid(admin(), p.order_id, p.id, p.amount, p.currency);
         if (!r.ok) console.warn(`Webhook ignored for ${p.order_id}: ${r.reason}`);
       }
     } else if (event.event === "payment.failed") {

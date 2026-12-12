@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
     }
     if (payment.status !== "captured") return json(req, { error: "Payment is not complete yet" }, 402);
 
-    const r = await markPaid(db, orderId, paymentId, payment.amount);
+    const r = await markPaid(db, orderId, paymentId, payment.amount, payment.currency);
     if (!r.ok) return json(req, { error: "Payment could not be verified" }, 400);
     return json(req, { enrolled: true });
   } catch (e) {

@@ -1,7 +1,7 @@
 -- Paid enrolment for Jayvani BI Academy.
 --
 -- What this adds:
---   * orders      : one row per Razorpay order. Written only by Edge Functions (service role).
+--   * orders      : one row per Razorpay (INR) or PayPal (international) order. Written only by Edge Functions (service role).
 --   * enrolments  : who may see the course. Students can read their own row and never write.
 --                   The trainer can add or remove manual (free) enrolments.
 --   * lessons     : lesson content, moved out of the public lessons.js file.
@@ -18,10 +18,11 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 create table if not exists public.orders (
-  id          text primary key,                 -- Razorpay order id (order_...)
+  id          text primary key,                 -- gateway order id
+  provider    text not null check (provider in ('razorpay', 'paypal')),
   user_id     uuid not null references auth.users(id) on delete cascade,
-  amount      integer not null check (amount > 0), -- in paise
-  currency    text not null default 'INR',
+  amount      integer not null check (amount > 0), -- smallest unit: paise for INR, cents for USD
+  currency    text not null,
   status      text not null default 'created' check (status in ('created', 'paid', 'failed')),
   payment_id  text unique,
   created_at  timestamptz not null default now(),
@@ -31,7 +32,7 @@ create index if not exists orders_user_idx on public.orders(user_id);
 
 create table if not exists public.enrolments (
   user_id     uuid primary key references auth.users(id) on delete cascade,
-  source      text not null default 'razorpay' check (source in ('razorpay', 'manual')),
+  source      text not null default 'razorpay' check (source in ('razorpay', 'paypal', 'manual')),
   order_id    text references public.orders(id),
   created_at  timestamptz not null default now()
 );

@@ -1,4 +1,4 @@
-// Creates a Razorpay order for the signed-in user. The price comes from the
+// Creates a Razorpay (INR) order for the signed-in user. The price comes from the
 // COURSE_PRICE_PAISE secret, never from the browser.
 import { admin, coursePrice, cors, env, json, razorpay, requireUser } from "../_shared/common.ts";
 
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
       }),
     });
 
-    const { error } = await db.from("orders").insert({ id: order.id, user_id: user.id, amount, currency: "INR" });
+    const { error } = await db.from("orders").insert({ id: order.id, provider: "razorpay", user_id: user.id, amount, currency: "INR" });
     if (error) throw error;
 
     // Only the public key id goes back to the browser.

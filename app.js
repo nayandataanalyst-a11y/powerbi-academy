@@ -90,13 +90,45 @@ async function enrolView(note = '') {
   <main><h1>Enrol in ${esc(C.COURSE_NAME)}</h1><p class="sub">Trainer: ${esc(C.TRAINER)}</p>
   <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
-  <p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">one-time payment</small></p>
-  <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div>
-  <button id="pay">Enrol now</button> <button class="sec" id="chk">I have already paid</button>
-  <p class="sub" style="font-size:13px">Payments are processed securely by Razorpay (UPI, cards, netbanking, wallets). Your card details never touch this site.</p></div></main>`;
+  <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
+  <div class="card"><h2>Students in India</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL)}</b> <small class="sub">one-time payment</small></p>
+  <button id="pay">Pay with UPI, card or netbanking</button>
+  <p class="sub" style="font-size:13px">Processed securely by Razorpay.</p></div>
+  ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
+  <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
+  <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
+  <p><button class="sec" id="chk">I have already paid</button></p>
+  <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p></main>`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   $('chk').onclick = () => start();
   $('pay').onclick = startPayment;
+  if (C.PAYPAL_CLIENT_ID) paypalButtons();
+}
+function loadPayPal() {
+  if (window.paypal) return Promise.resolve();
+  return new Promise((ok, bad) => {
+    const s = document.createElement('script');
+    s.src = 'https://www.paypal.com/sdk/js?client-id=' + encodeURIComponent(C.PAYPAL_CLIENT_ID) + '&currency=USD&intent=capture';
+    s.onload = ok; s.onerror = () => bad(new Error('PayPal could not load. Check your connection or ad blocker.'));
+    document.head.appendChild(s);
+  });
+}
+async function paypalButtons() {
+  const box = $('ppb'), er = () => $('perr');
+  try { await loadPayPal(); } catch (e) { box.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (!$('ppb')) return;
+  box.innerHTML = '';
+  paypal.Buttons({
+    style: { layout: 'vertical', shape: 'pill' },
+    createOrder: async () => (await callFn('paypal-create-order')).order_id,
+    onApprove: async d => {
+      er().className = 'err ok'; er().textContent = 'Payment approved. Confirming...';
+      try { await callFn('paypal-capture-order', { order_id: d.orderID }); await waitForEnrolment(); }
+      catch (e) { er().className = 'err'; er().textContent = e.message; }
+    },
+    onCancel: () => { er().className = 'err'; er().textContent = 'Payment cancelled.'; },
+    onError: e => { er().className = 'err'; er().textContent = e?.message || 'PayPal payment failed. Please try again.'; }
+  }).render('#ppb');
 }
 async function startPayment() {
   const er = $('perr'), btn = $('pay');
@@ -218,7 +250,7 @@ async function trainerView() {
     const at = a.data.filter(x => x.user_id === s.id), done = l.data.filter(x => x.user_id === s.id).length;
     const best = at.length ? Math.max(...at.map(x => x.score)) : null;
     const e = en.data.find(x => x.user_id === s.id);
-    const access = e ? (e.source === 'razorpay' ? 'Paid' : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
+    const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
     return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td><td>${done} / ${LESSONS.length}</td><td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
   }).join('');
   const name = id => esc(p.data.find(x => x.id === id)?.full_name || p.data.find(x => x.id === id)?.email || '-');
