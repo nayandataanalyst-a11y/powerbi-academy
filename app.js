@@ -127,8 +127,13 @@ function footer() {
 function visitorCurrency() {
   try { const s = localStorage.getItem('currency'); if (s === 'INR' || s === 'USD') return s; } catch (e) {}
   let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
-  if (tz) return /^Asia\/(Kolkata|Calcutta)$/.test(tz) ? 'INR' : 'USD';
-  return /-IN$/i.test(navigator.language || '') ? 'INR' : 'USD';
+  if (/^Asia\/(Kolkata|Calcutta)$/.test(tz)) return 'INR';
+  // An Indian language or an English-India setting also means India, whatever the clock says.
+  const langs = navigator.languages?.length ? navigator.languages : [navigator.language || ''];
+  if (langs.some(l => /-IN$|^(hi|bn|te|mr|ta|ur|gu|kn|ml|or|pa|as)\b/i.test(l))) return 'INR';
+  // Privacy browsers and some PCs report UTC or no zone at all: that says nothing about the
+  // country, so keep the home price. Only a real time zone outside India means US$.
+  return !tz || /^(UTC|GMT|Etc\/.*)$/i.test(tz) ? 'INR' : 'USD';
 }
 const usdOk = v => /^\d+(\.\d{2})?$/.test(String(v || '')) && +v >= 1;
 const usdLabel = v => 'US$' + (+v % 1 ? (+v).toFixed(2) : String(+v));
@@ -140,8 +145,8 @@ function priceTag(usd = inUsd()) {
   return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(now)}</b>${old ? ` <s class="sub" style="font-size:16px">${esc(old)}</s>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
 }
 // "Pay in ₹ / US$" switch, shown only when the course has a US$ price.
-function currencySwitch() {
-  if (!usdOk(cf('price_usd'))) return '';
+function currencySwitch(show = usdOk(cf('price_usd'))) {
+  if (!show) return '';
   const cur = visitorCurrency(), b = (k, t) => `<button class="${cur === k ? '' : 'sec'} cur-pick" data-cur="${k}" style="padding:4px 12px;font-size:13px">${t}</button>`;
   return `<p class="sub" style="font-size:13px;margin:0 0 10px">Pay in: ${b('INR', '₹ Indian rupees')} ${b('USD', 'US$ (outside India)')}</p>`;
 }
@@ -239,6 +244,14 @@ function newPasswordView() {
   };
 }
 
+// The visitor's choice is remembered on this device, so it wins over the guess next time.
+function bindCurrencySwitch(redraw) {
+  document.querySelectorAll('.cur-pick').forEach(b => b.onclick = () => {
+    try { localStorage.setItem('currency', b.dataset.cur); } catch (e) {}
+    redraw();
+  });
+}
+
 /* ---------- enrol and pay ---------- */
 async function callFn(name, body) {
   const { data, error } = await sb.functions.invoke(name, { body });
@@ -274,10 +287,7 @@ async function enrolView(note = '') {
   $('chk').onclick = checkPaid;
   autoCheckPaid();
   if ($('pay')) $('pay').onclick = startPayment;
-  document.querySelectorAll('.cur-pick').forEach(b => b.onclick = () => {
-    try { localStorage.setItem('currency', b.dataset.cur); } catch (e) {}
-    enrolView();
-  });
+  bindCurrencySwitch(enrolView);
   if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
 }
@@ -618,15 +628,16 @@ async function coursesView() {
     : c.price_label
     ? `${c.regular_price_label ? `<s class="sub">${esc(c.regular_price_label)}</s> ` : ''}<b style="color:var(--yel)">${esc(c.price_label)}</b>`
     : (isT ? '<span class="tag warn">No price set</span>' : '');
-  const body = `<h1>Courses</h1><p class="sub">Choose a course to open, or see what is inside before you join.</p>
+  const body = `<h1>Courses</h1><p class="sub">Choose a course to open, or see what is inside before you join.</p>${currencySwitch(list.some(c => usdOk(c.price_usd)))}
   <div class="grid">${list.map(c => {
     const mine = MYCOURSES.has(c.id) || profile.role === 'trainer';
     return `<a class="lesson course${COURSE && c.id === COURSE.id ? ' cur' : ''}" href="#/course/${c.id}"><b>${esc(c.title)}</b>${!c.published ? '<span class="tag warn">Draft</span>' : ''}${MYCOURSES.has(c.id) ? '<span class="tag done">Enrolled</span>' : (isT ? '<span class="tag">Trainer access</span>' : '')}
       ${c.subtitle ? `<br><small>${esc(c.subtitle)}</small>` : ''}<p style="margin:10px 0 0">${price(c)} ${mine ? '<span class="btn sec mini">Open</span>' : '<span class="btn mini">View and join</span>'}</p></a>`;
   }).join('') || '<p class="sub">No courses yet.</p>'}</div>`;
-  if (enrolled || profile.role === 'trainer') { shell('courses', body); return; }
+  if (enrolled || profile.role === 'trainer') { shell('courses', body); bindCurrencySwitch(coursesView); return; }
   $('app').innerHTML = `<header>${logo()}<nav></nav><div class="who">${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
+  bindCurrencySwitch(coursesView);
 }
 
 /* ---------- homework ---------- */
