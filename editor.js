@@ -95,7 +95,10 @@ async function courseEditor(id) {
     const r = id ? await sb.from('courses').update(row).eq('id', id).select().maybeSingle()
                  : await sb.from('courses').insert({ ...row, position: Math.max(0, ...COURSES.map(x => x.position)) + 1 }).select().maybeSingle();
     if (r.error) { $('csave').disabled = false; er.textContent = r.error.message; return; }
-    const saved = r.data || { ...c, ...row, id };
+    // An update that the database refused (for example by row-level security) returns no row and no error.
+    // Say so instead of showing the new values as saved.
+    if (!r.data) { $('csave').disabled = false; er.textContent = 'The course was not saved. Sign out and in again as the trainer, then try once more.'; return; }
+    const saved = r.data;
     const k = COURSES.findIndex(x => x.id === saved.id);
     if (k >= 0) COURSES[k] = saved; else COURSES.push(saved);
     if (!id) { location.hash = `#/course/${saved.id}/editor`; return; }   // open the new course to add lessons
