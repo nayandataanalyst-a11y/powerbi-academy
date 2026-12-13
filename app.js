@@ -88,6 +88,7 @@ window.addEventListener('hashchange', () => {
 });
 
 function shell(active, body) {
+  document.documentElement.classList.remove('deck-lock');
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header>${logo()}
   <nav>${visibleCourses().length > 1 ? `<a href="#/courses" class="${active==='courses'?'on':''}" title="Switch course">Courses</a>` : ''}<a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a><a href="#/editor" class="${active==='editor'?'on':''}">Editor</a>`:''}</nav>
@@ -681,6 +682,37 @@ function markSlideSeen(n) {
   const k = COURSE.id + ':' + n; if (SEEN.has(k)) return; SEEN.add(k);
   sb.rpc('mark_slide_seen', { p_course: COURSE.id, p_slide: n }).then(({ error }) => { if (error) SEEN.delete(k); });
 }
+// Full screen: the browser's own full screen where it is allowed. iPhone Safari has no full
+// screen for anything but videos, and in-app browsers (WhatsApp, Instagram...) often refuse it,
+// so there the deck fills the window instead.
+const fullEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function syncFullBtn() {
+  const b = $('sfs'); if (b) b.textContent = fullEl() || $('deck')?.classList.contains('fake-fs') ? 'Exit full screen' : 'Full screen';
+}
+function setFakeFull(on) {
+  $('deck')?.classList.toggle('fake-fs', on);
+  document.documentElement.classList.toggle('deck-lock', on);
+  syncFullBtn();
+}
+async function toggleDeckFull() {
+  const deck = $('deck'); if (!deck) return;
+  if (deck.classList.contains('fake-fs')) return setFakeFull(false);
+  if (fullEl()) return (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  const req = deck.requestFullscreen || deck.webkitRequestFullscreen;
+  if (req && (document.fullscreenEnabled || document.webkitFullscreenEnabled)) {
+    try {
+      await req.call(deck);
+      // Older Safari returns nothing and can fail silently, so check that it really happened.
+      if (!fullEl()) await new Promise(r => setTimeout(r, 300));
+      if (!fullEl()) throw new Error('not allowed');
+      // Phones: show the slides sideways where the browser allows it (Android Chrome).
+      screen.orientation?.lock?.('landscape').catch(() => {});
+      return;
+    } catch (e) { /* refused: fall back to filling the window */ }
+  }
+  setFakeFull(true);
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, syncFullBtn));
 async function slidesView(n) {
   const already = $('stage');
   if (!already) shell('slides', '<p class="sub">Loading slides...</p>');
@@ -704,7 +736,7 @@ async function slidesView(n) {
   <div class="deckbar"><button class="sec" id="sp" ${n === 1 ? 'disabled' : ''}>&lsaquo; Prev</button>
   <span>Slide ${n} / ${count}</span>
   <button class="sec" id="sfs">Full screen</button>${s.reveals.length ? '<button class="sec" id="srs">Hide answers</button>' : ''}
-  <button id="sn" ${n === count ? 'disabled' : ''}>Next &rsaquo;</button></div>`;
+  <button id="sn" ${n === count ? 'disabled' : ''}>Next &rsaquo;</button></div><p class="turn">Turn your phone sideways for bigger slides.</p>`;
   // Keep #deck itself in place between slides so full screen stays on.
   if (already && $('deck')) $('deck').innerHTML = inner;
   else {
@@ -721,7 +753,7 @@ async function slidesView(n) {
   });
   $('sp').onclick = () => go(n - 1); $('sn').onclick = () => go(n + 1);
   if ($('srs')) $('srs').onclick = () => { slideState.shown.clear(); stage.querySelectorAll('.rvl').forEach(x => x.remove()); };
-  $('sfs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : (deck.requestFullscreen || deck.webkitRequestFullscreen || (() => {})).call(deck);
+  $('sfs').onclick = toggleDeckFull; syncFullBtn();
   let tx = null;
   stage.ontouchstart = e => { tx = e.touches[0].clientX; };
   stage.ontouchend = e => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) go(dx < 0 ? n + 1 : n - 1); };
@@ -732,6 +764,7 @@ async function slidesView(n) {
       if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go2(cur + 1); }
       else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go2(cur - 1); }
       else if (e.key === 'f' || e.key === 'F') $('sfs')?.click();
+      else if (e.key === 'Escape' && $('deck')?.classList.contains('fake-fs')) setFakeFull(false);
     };
     const go2 = m => { if (DECK && m >= 1 && m <= DECK.man.slides.length) { history.replaceState(null, '', '#/slides/' + m); slidesView(m); } };
     document.addEventListener('keydown', slideState.keys);
