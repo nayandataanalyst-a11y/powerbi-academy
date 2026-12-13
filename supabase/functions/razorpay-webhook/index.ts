@@ -1,6 +1,6 @@
 // Razorpay calls this when a payment is captured, so a student who closes the
 // tab mid-payment still gets enrolled. Authenticated by the webhook signature.
-import { admin, env, hmacHex, markPaid, safeEqual } from "../_shared/common.ts";
+import { admin, env, hmacHex, markPaid, safeEqual, settleRazorpayOrder } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
@@ -17,6 +17,10 @@ Deno.serve(async (req) => {
         const r = await markPaid(admin(), p.order_id, p.id, p.amount, p.currency);
         if (!r.ok) console.warn(`Webhook ignored for ${p.order_id}: ${r.reason}`);
       }
+    } else if (event.event === "payment.authorized") {
+      // Accounts without auto-capture: take the money and enrol (re-checked with Razorpay).
+      const p = event.payload?.payment?.entity;
+      if (p?.order_id) await settleRazorpayOrder(admin(), p.order_id);
     } else if (event.event === "payment.failed") {
       const p = event.payload?.payment?.entity;
       if (p?.order_id) await admin().from("orders").update({ status: "failed" }).eq("id", p.order_id).eq("status", "created");

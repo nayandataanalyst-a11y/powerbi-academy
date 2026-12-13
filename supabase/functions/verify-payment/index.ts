@@ -1,6 +1,6 @@
 // Called by the browser right after Razorpay Checkout succeeds. Checks the
 // signature with the secret key, confirms the payment with Razorpay, then enrols.
-import { admin, cors, env, hmacHex, json, markPaid, razorpay, requireUser, safeEqual } from "../_shared/common.ts";
+import { admin, cors, env, hmacHex, json, markPaid, razorpay, requireUser, safeEqual, settleRazorpayOrder } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
@@ -10,7 +10,20 @@ Deno.serve(async (req) => {
     const user = await requireUser(req, db);
     if (!user) return json(req, { error: "Please sign in again" }, 401);
 
-    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = await req.json();
+    const body = await req.json().catch(() => ({}));
+
+    // "I have already paid": look up this user's recent unpaid orders with Razorpay
+    // directly. Nothing from the browser is trusted except who is signed in.
+    if (body.check === true) {
+      const since = new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString();
+      const { data: open } = await db.from("orders").select("id").eq("user_id", user.id).eq("provider", "razorpay")
+        .neq("status", "paid").gte("created_at", since).order("created_at", { ascending: false }).limit(5);
+      let enrolled = false;
+      for (const o of open ?? []) if (await settleRazorpayOrder(db, o.id)) enrolled = true;
+      return json(req, { enrolled });
+    }
+
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = body;
     if (![orderId, paymentId, signature].every((v) => typeof v === "string" && v.length > 0 && v.length < 200)) {
       return json(req, { error: "Bad request" }, 400);
     }

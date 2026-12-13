@@ -143,6 +143,30 @@ export async function markPaid(
   return { ok: true };
 }
 
+// Asks Razorpay what happened to one of our orders and enrols the buyer if the money
+// was taken. Captures payments that are only "authorized" (accounts without
+// auto-capture). Used when the browser never got the checkout callback, e.g. a
+// phone that switched to a UPI app and reloaded the page on the way back.
+export async function settleRazorpayOrder(db: SupabaseClient, orderId: string): Promise<boolean> {
+  const { data: order } = await db.from("orders").select("id,amount,currency,provider,status").eq("id", orderId).maybeSingle();
+  if (!order || order.provider !== "razorpay") return false;
+  const list = await razorpay(`/orders/${encodeURIComponent(orderId)}/payments`);
+  for (let p of list?.items ?? []) {
+    if (p.order_id !== orderId || p.amount !== order.amount) continue;
+    if (p.status === "authorized") {
+      p = await razorpay(`/payments/${encodeURIComponent(p.id)}/capture`, {
+        method: "POST",
+        body: JSON.stringify({ amount: p.amount, currency: p.currency }),
+      });
+    }
+    if (p.status === "captured") {
+      const r = await markPaid(db, orderId, p.id, p.amount, p.currency);
+      if (r.ok) return true;
+    }
+  }
+  return false;
+}
+
 export function toCents(value: string): number {
   return Math.round(Number(value) * 100);
 }

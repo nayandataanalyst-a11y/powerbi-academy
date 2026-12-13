@@ -247,7 +247,8 @@ async function enrolView(note = '') {
   <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p>
   <p class="sub" style="font-size:13px">By paying you agree to our <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and <a href="refund.html" target="_blank">Refund &amp; Cancellation Policy</a>. Access is delivered online (<a href="shipping.html" target="_blank">Delivery Policy</a>). Questions? <a href="contact.html" target="_blank">Contact us</a>.</p></main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
-  $('chk').onclick = () => start();
+  $('chk').onclick = checkPaid;
+  autoCheckPaid();
   if ($('pay')) $('pay').onclick = startPayment;
   if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
@@ -340,6 +341,26 @@ async function startPayment() {
     rzp.on('payment.failed', r => { er.className = 'err'; er.textContent = 'Payment failed: ' + (r.error?.description || 'please try again.'); btn.disabled = false; });
     rzp.open(); er.textContent = '';
   } catch (e) { er.className = 'err'; er.textContent = e.message; btn.disabled = false; }
+}
+// Asks the server to check with Razorpay, for payments whose checkout callback never
+// reached this page (e.g. a phone that reloaded after switching to a UPI app).
+async function checkPaid() {
+  const er = $('perr'), b = $('chk');
+  if (b) b.disabled = true;
+  er.className = 'err ok'; er.textContent = 'Checking your payment with Razorpay...';
+  try {
+    const r = await callFn('verify-payment', { check: true });
+    if (r.enrolled) { location.hash = '#/home'; return start(); }
+    await start();
+    if ($('perr') && !enrolled) { $('perr').className = 'err'; $('perr').textContent = 'We could not find a completed payment yet. If money left your account, wait a minute and try again, or contact us.'; }
+  } catch (e) { er.className = 'err'; er.textContent = e.message; }
+  if ($('chk')) $('chk').disabled = false;
+}
+async function autoCheckPaid() {
+  if (!C.RAZORPAY_ENABLED) return;
+  const { data } = await sb.from('orders').select('id').eq('user_id', user.id).eq('provider', 'razorpay').eq('status', 'created').limit(1);
+  if (!data || !data.length) return;
+  try { const r = await callFn('verify-payment', { check: true }); if (r.enrolled) { location.hash = '#/home'; start(); } } catch (e) {}
 }
 async function waitForEnrolment() {
   for (let i = 0; i < 10; i++) {
