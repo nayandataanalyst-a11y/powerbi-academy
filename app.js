@@ -866,7 +866,7 @@ async function certView() {
   const id = cert ? cert.id : preview ? 'JBA-SAMPLE' : '';
   const verifyUrl = cert ? SITE_URL() + '#/verify/' + cert.id : '';
   const data = {
-    name: b.full_name || profile.full_name || profile.email, session: SITE_NAME(), course: C.COURSE_NAME, trainer: C.TRAINER,
+    name: b.full_name || profile.full_name || profile.email, session: SITE_NAME(), course: C.COURSE_NAME, sub: cf('subtitle'), trainer: C.TRAINER,
     score: b.score, total: b.total, date: new Date(b.issued_at || b.finished_at).toLocaleDateString('en-GB', { dateStyle: 'long' }),
     id, verifyUrl, verifyText: cert ? SITE_URL().replace(/^https?:\/\//, '') + '#/verify' : '', sample: preview
   };
@@ -930,7 +930,7 @@ async function verifyView(id) {
   if (c.revoked) return page(`<div class="card verify bad"><h2>&#10007; Certificate withdrawn</h2><p style="margin:0">Certificate <b>${esc(c.id)}</b> is no longer valid.</p></div>`);
   page(`<div class="card verify good"><h2>&#10003; Valid certificate</h2><table>
     <tr><th>Name</th><td>${esc(c.full_name)}</td></tr><tr><th>Certificate</th><td>Certificate of Participation</td></tr>
-    <tr><th>Session</th><td>${esc(c.session_name)}, ${esc(C.COURSE_NAME)}</td></tr><tr><th>Quiz score</th><td>${c.score} / ${c.total}</td></tr>
+    <tr><th>Course</th><td>${esc(c.session_name)}, ${esc(C.COURSE_NAME)}</td></tr><tr><th>Quiz score</th><td>${c.score} / ${c.total}</td></tr>
     <tr><th>Issued</th><td>${new Date(c.issued_at).toLocaleDateString('en-GB', { dateStyle: 'long' })}</td></tr><tr><th>Trainer</th><td>${esc(C.TRAINER)}</td></tr>
     <tr><th>ID</th><td>${esc(c.id)}</td></tr></table></div>`);
 }

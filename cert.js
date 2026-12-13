@@ -104,7 +104,7 @@
     rise(ctx, t, 1.1, .8, () => {
       const s = fitFont(ctx, d.session, 700, 50, 1200);
       center(ctx, d.session, 552, `700 ${s}px ${FONT}`, BLUE);
-      center(ctx, d.course + ' · Promotional demo session', 600, `400 26px ${FONT}`, GREY);
+      center(ctx, d.sub ? d.course + ' · ' + d.sub : d.course, 600, `400 26px ${FONT}`, GREY);
     });
     rise(ctx, t, 1.3, .7, () => {
       const shown = t >= DONE ? d.score : Math.min(d.score, Math.max(0, Math.floor((t - 1.1) / .11)));
