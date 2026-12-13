@@ -236,9 +236,9 @@ async function enrolView(note = '') {
   <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
-  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Students in India</h2>${priceTag()}<p class="sub">One-time payment</p>
+  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Pay online</h2>${priceTag()}<p class="sub">One-time payment &middot; instant access</p>
   <button id="pay">Pay with UPI, card or netbanking</button>
-  <p class="sub" style="font-size:13px">Processed securely by Razorpay. You get access instantly.</p></div>` : ''}
+  <p class="sub" style="font-size:13px">Processed securely by Razorpay. Outside India? International Visa and Mastercard cards are accepted: you are charged in Indian rupees and your bank converts it.</p></div>` : ''}
   ${C.UPI_ID ? upiCard() : ''}
   ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
   <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>

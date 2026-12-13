@@ -19,8 +19,9 @@ window.CONFIG = {
   // Optional: the regular price, shown crossed out next to the promotional price. "" hides it.
   REGULAR_PRICE_LABEL: "₹1,499",
   OFFER_NOTE: "Promotional demo session price",
-  // Set to false to hide the Razorpay button (for example while waiting for KYC).
-  RAZORPAY_ENABLED: false,
+  // Razorpay (live): UPI, cards, netbanking and wallets in India, plus international cards
+  // (charged in INR; the card's bank converts). Set to false to hide the button.
+  RAZORPAY_ENABLED: true,
   // Manual UPI (Google Pay, PhonePe, Paytm...). Students pay you directly, then send
   // proof; you unlock them with "Give free access" in the trainer view.
   // Set UPI_ID to "" to switch this off once Razorpay is live.

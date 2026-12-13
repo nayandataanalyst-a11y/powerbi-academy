@@ -157,3 +157,22 @@ read on the server.
 After running `20261218000000_courses_batches.sql`, redeploy the payment functions before
 switching Razorpay or PayPal on, because enrolments are now one row per student per course:
 `supabase functions deploy create-order verify-payment razorpay-webhook paypal-create-order paypal-capture-order paypal-webhook`
+
+## Going live with Razorpay (India and international)
+
+1. In the Razorpay Dashboard, switch the top toggle to **Live mode**, then
+   Account & Settings > API Keys > **Generate Key**. Download the key file.
+2. In Supabase > Edge Functions > Secrets, replace `RAZORPAY_KEY_ID` (starts with
+   `rzp_live_`) and `RAZORPAY_KEY_SECRET` with the live pair. Delete `ALLOW_TEST_PAYMENTS`
+   if you ever set it.
+3. Still in Live mode: Account & Settings > Webhooks > Add New Webhook, URL
+   `https://wtxqqkrfunjktwkbydhk.supabase.co/functions/v1/razorpay-webhook`, events
+   `payment.captured`, `order.paid` and `payment.failed`, and the same secret as
+   `RAZORPAY_WEBHOOK_SECRET` (or a new one, and update the secret).
+4. `ALLOWED_ORIGINS` must list the live site, e.g.
+   `https://jayvanibiacademy.com,https://www.jayvanibiacademy.com`.
+5. Redeploy so every function has the latest code:
+   `npx supabase functions deploy create-order verify-payment razorpay-webhook`
+6. International cards: once "International payments" is enabled on the Razorpay
+   account, foreign Visa and Mastercard cards work on the same INR orders. No code
+   change is needed. The buyer is charged in INR and their bank converts.
