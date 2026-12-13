@@ -122,3 +122,7 @@ ul.todo .tag{margin:0 8px 0 0}
 .policy-links{display:flex;gap:6px 16px;flex-wrap:wrap;justify-content:center;width:100%;font-size:13px}.policy-links a{font-weight:400;color:var(--grey)}.policy-links a:hover,.policy-links a[aria-current]{color:var(--cyan)}
 .policy .card h2{font-size:20px;margin:22px 0 8px}.policy .card h2:first-of-type{margin-top:8px}.policy .card p,.policy .card li{line-height:1.55}.policy .card li{margin-bottom:4px}
 mark.todo{background:var(--yel);color:var(--navy);padding:0 4px;border-radius:4px}
+.about{max-width:920px;margin:8px auto 0;padding:0 24px 24px;color:var(--grey);line-height:1.5}.about h2{color:#fff;font-size:22px}.about h3{color:var(--yel);font-size:17px;margin:14px 0 4px}.about p{margin:0 0 10px}
+.about-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}.about-grid>div{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:14px 16px}
+.about details{border-bottom:1px solid #1e3a85;padding:8px 0}.about summary{cursor:pointer;color:#fff;font-weight:600}.about details p{margin:8px 0 0}
+.about[hidden]{display:none}

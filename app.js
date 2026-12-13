@@ -49,6 +49,8 @@ function setCourse(id) {
 }
 const isVerify = () => /^#\/verify(\/|$)/.test(location.hash);
 async function start() {
+  // The public About section in index.html is for visitors and search engines; hide it once signed in.
+  if ($('about')) $('about').hidden = !!user && !isVerify();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
   if (!user) { profile = null; return authView(); }
   if (recovering) return newPasswordView();
