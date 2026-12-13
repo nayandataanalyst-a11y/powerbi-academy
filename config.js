@@ -12,6 +12,7 @@ window.CONFIG = {
   // Trainer links shown in the footer and on the certificate page.
   LINKEDIN_URL: "https://www.linkedin.com/in/nayan-dholakia/",
   YOUTUBE_URL: "https://www.youtube.com/@ProblemSolvedWithNayan",
+  INSTAGRAM_URL: "https://www.instagram.com/jayvanibiacademy/",
   // Shown on the enrol page only. The amount actually charged is set on the server
   // (COURSE_PRICE_PAISE secret in Supabase), so keep the two in step.
   PRICE_LABEL: "₹11",

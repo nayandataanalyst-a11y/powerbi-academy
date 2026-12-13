@@ -109,13 +109,15 @@ function trainerBadge() {
 }
 function trainerLinks(cls = 'btn sec') {
   return [C.LINKEDIN_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">Connect on LinkedIn</a>`,
-          C.YOUTUBE_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">Subscribe on YouTube</a>`].filter(Boolean).join(' ');
+          C.YOUTUBE_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">Subscribe on YouTube</a>`,
+          C.INSTAGRAM_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.INSTAGRAM_URL)}">Follow on Instagram</a>`].filter(Boolean).join(' ');
 }
 function footer() {
   const policies = `<nav class="policy-links" aria-label="Policies"><a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="refund.html">Refunds</a> <a href="shipping.html">Delivery</a> <a href="contact.html">Contact us</a></nav>`;
-  const social = C.LINKEDIN_URL || C.YOUTUBE_URL ? `<span>Enjoyed the session? Connect with ${esc(C.TRAINER)} and share your review:</span>
+  const social = C.LINKEDIN_URL || C.YOUTUBE_URL || C.INSTAGRAM_URL ? `<span>Enjoyed the session? Connect with ${esc(C.TRAINER)} and share your review:</span>
   ${C.LINKEDIN_URL ? `<a target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">LinkedIn</a>` : ''}
-  ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}` : '';
+  ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}
+  ${C.INSTAGRAM_URL ? `<a target="_blank" rel="noopener" href="${esc(C.INSTAGRAM_URL)}">Instagram</a>` : ''}` : '';
   return `<footer class="foot">${social}${policies}</footer>`;
 }
 function priceTag() {
@@ -934,7 +936,7 @@ async function verifyView(id) {
 }
 
 function reviewCard() {
-  if (!C.LINKEDIN_URL && !C.YOUTUBE_URL) return '';
+  if (!C.LINKEDIN_URL && !C.YOUTUBE_URL && !C.INSTAGRAM_URL) return '';
   return `<div class="card review"><h2>Connect and share your review</h2>
   <p>Did this demo session help you think business-first? Connect with ${esc(C.TRAINER)} on LinkedIn and share a short review of what you learned, or leave a comment on YouTube. Your feedback helps other learners find the course.</p>
   <p style="display:flex;gap:10px;flex-wrap:wrap">${trainerLinks()}</p></div>`;
