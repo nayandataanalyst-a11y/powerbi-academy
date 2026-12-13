@@ -1,6 +1,7 @@
-// Creates a Razorpay (INR) order for the signed-in user and the chosen course. The price comes
-// from courses.price_paise (or the COURSE_PRICE_PAISE secret for course 1), never from the browser.
-import { admin, loadCourse, coursePriceFor, cors, env, json, razorpay, requireUser } from "../_shared/common.ts";
+// Creates a Razorpay order for the signed-in user and the chosen course. INR prices come from
+// courses.price_paise (or the COURSE_PRICE_PAISE secret for course 1); overseas buyers who ask for
+// USD get courses.price_usd. The browser only picks the currency, never the amount.
+import { admin, loadCourse, coursePriceFor, cors, env, json, razorpay, requireUser, usdCentsFor, wantedCurrency } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
@@ -22,22 +23,26 @@ Deno.serve(async (req) => {
       return json(req, { error: "Online payments are not open yet. Please use the UPI option." }, 503);
     }
 
-    const amount = coursePriceFor(course);
-    const order = await razorpay("/orders", {
-      method: "POST",
-      body: JSON.stringify({
-        amount,
-        currency: "INR",
-        receipt: `u_${user.id.slice(0, 8)}_${Date.now()}`,
-        notes: { user_id: user.id, course_id: String(course.id) },
-      }),
-    });
+    const receipt = `u_${user.id.slice(0, 8)}_${Date.now()}`;
+    const notes = { user_id: user.id, course_id: String(course.id) };
+    const create = (amount: number, currency: string) =>
+      razorpay("/orders", { method: "POST", body: JSON.stringify({ amount, currency, receipt, notes }) });
 
-    const { error } = await db.from("orders").insert({ id: order.id, provider: "razorpay", user_id: user.id, course_id: course.id, amount, currency: "INR" });
+    // Overseas buyers pay the course's US$ price in USD. If Razorpay refuses USD (for example
+    // international payments switched off), fall back to the INR price so they can still pay.
+    let amount = 0, currency = "INR", order: any = null, fallback = false;
+    const usd = (await wantedCurrency(req)) === "USD" ? usdCentsFor(course) : null;
+    if (usd) {
+      try { order = await create(usd, "USD"); amount = usd; currency = "USD"; }
+      catch (e) { console.warn(`USD order refused, charging INR instead: ${e}`); fallback = true; }
+    }
+    if (!order) { amount = coursePriceFor(course); order = await create(amount, "INR"); }
+
+    const { error } = await db.from("orders").insert({ id: order.id, provider: "razorpay", user_id: user.id, course_id: course.id, amount, currency });
     if (error) throw error;
 
     // Only the public key id goes back to the browser.
-    return json(req, { order_id: order.id, amount, currency: "INR", key_id: env("RAZORPAY_KEY_ID") });
+    return json(req, { order_id: order.id, amount, currency, fallback, key_id: env("RAZORPAY_KEY_ID") });
   } catch (e) {
     console.error(e);
     return json(req, { error: "Could not start the payment. Please try again." }, 500);

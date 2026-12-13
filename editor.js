@@ -66,7 +66,8 @@ function coursesCard() {
 }
 async function courseEditor(id) {
   shell('editor', '<p class="sub">Loading...</p>');
-  const c = id ? COURSES.find(x => x.id === id) : { title: '', subtitle: '', description: '', price_label: '', regular_price_label: '', offer_note: '', upi_amount: '', price_paise: null, price_usd: null, published: false };
+  const c = id ? COURSES.find(x => x.id === id) : { title: '', subtitle: '', description: '', price_label: '', regular_price_label: '', offer_note: '', upi_amount: '', price_paise: null, price_usd: null, published: false,
+    ...(COURSES.some(x => 'regular_price_usd' in x) ? { regular_price_usd: null } : {}) };
   if (!c) return editorHome('That course no longer exists.');
   const f = (k, label, extra = '') => `<label>${label}</label><input id="c_${k}" value="${esc(c[k] ?? '')}" ${extra}>`;
   emain().innerHTML = `<p><a href="#/editor">&lsaquo; Back to the editor</a></p><h1>${id ? 'Course settings' : 'New course'}</h1>
@@ -78,19 +79,25 @@ async function courseEditor(id) {
   ${f('offer_note', 'Offer note (optional)', 'placeholder="Launch offer"')}
   <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px">${f('upi_amount', 'UPI amount in rupees', 'placeholder="4999.00"')}</div>
   <div style="flex:1;min-width:180px"><label>Razorpay price in rupees (for when Razorpay is on)</label><input id="c_rupees" value="${c.price_paise ? (c.price_paise / 100).toFixed(2) : ''}" placeholder="4999.00"></div>
-  <div style="flex:1;min-width:180px">${f('price_usd', 'PayPal price in US$ (optional)', 'placeholder="59.00"')}</div></div>
+  </div>
+  <h2 style="margin-top:10px">Price for students outside India</h2>
+  <p class="sub" style="font-size:13px">Visitors outside India see this US$ price and pay it by card through Razorpay (and PayPal, if it is on). Leave it empty and they pay the rupee price.</p>
+  <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px">${f('price_usd', 'International price in US$', 'placeholder="49.00"')}</div>
+  ${'regular_price_usd' in c ? `<div style="flex:1;min-width:180px">${f('regular_price_usd', 'Old US$ price, crossed out (optional)', 'placeholder="79.00"')}</div>` : ''}</div>
   <label class="check"><input type="checkbox" id="c_pub" ${c.published ? 'checked' : ''}> Published (students can see and join it)</label>
   <div class="err" id="cerr"></div><div class="row"><span><button id="csave">Save</button> <a class="btn sec" href="#/editor">Cancel</a></span></div></div>`;
   $('csave').onclick = async () => {
     const v = k => $('c_' + k).value.trim(), er = $('cerr'); er.className = 'err';
-    const rupees = v('rupees'), usd = v('price_usd'), upi = v('upi_amount');
+    const rupees = v('rupees'), usd = v('price_usd'), upi = v('upi_amount'), oldUsd = $('c_regular_price_usd') ? v('regular_price_usd') : null;
     if (!v('title')) { er.textContent = 'Give the course a title.'; return; }
     if (rupees && !(/^\d+(\.\d{1,2})?$/.test(rupees) && +rupees >= 1)) { er.textContent = 'Razorpay price must be a number of rupees, at least 1.'; return; }
-    if (usd && !/^\d+\.\d{2}$/.test(usd)) { er.textContent = 'PayPal price must look like 59.00'; return; }
+    if (usd && !(/^\d+\.\d{2}$/.test(usd) && +usd >= 1)) { er.textContent = 'International price must look like 49.00 (at least 1.00)'; return; }
+    if (oldUsd && !/^\d+\.\d{2}$/.test(oldUsd)) { er.textContent = 'Old US$ price must look like 79.00'; return; }
     if (upi && !/^\d+(\.\d{1,2})?$/.test(upi)) { er.textContent = 'UPI amount must be a number like 4999.00'; return; }
     const row = { title: v('title'), subtitle: v('subtitle'), description: $('c_description').value.trim(), price_label: v('price_label'),
       regular_price_label: v('regular_price_label'), offer_note: v('offer_note'), upi_amount: upi ? (+upi).toFixed(2) : '',
       price_paise: rupees ? Math.round(+rupees * 100) : null, price_usd: usd || null, published: $('c_pub').checked };
+    if (oldUsd !== null) row.regular_price_usd = oldUsd || null;
     $('csave').disabled = true;
     const r = id ? await sb.from('courses').update(row).eq('id', id).select().maybeSingle()
                  : await sb.from('courses').insert({ ...row, position: Math.max(0, ...COURSES.map(x => x.position)) + 1 }).select().maybeSingle();

@@ -83,6 +83,20 @@ export function paypalPriceFor(course: any): { value: string; cents: number } {
   throw new Error(`Course ${course?.id} has no USD price`);
 }
 
+// Which currency the buyer asked for ("INR" unless they sent "USD"). Only a hint:
+// the amount always comes from the course row on the server.
+export async function wantedCurrency(req: Request): Promise<"INR" | "USD"> {
+  try { const b = await req.clone().json(); return b?.currency === "USD" ? "USD" : "INR"; } catch { return "INR"; }
+}
+
+// US$ price in cents for Razorpay USD orders, or null if the course has none.
+export function usdCentsFor(course: any): number | null {
+  const raw = String(course?.price_usd ?? "").trim();
+  if (!/^\d+(\.\d{2})?$/.test(raw)) return null;
+  const cents = Math.round(Number(raw) * 100);
+  return cents >= 100 ? cents : null;
+}
+
 export function coursePrice(): number {
   const paise = Number(env("COURSE_PRICE_PAISE"));
   if (!Number.isInteger(paise) || paise < 100) throw new Error("COURSE_PRICE_PAISE must be a whole number of paise, at least 100");
@@ -152,7 +166,7 @@ export async function settleRazorpayOrder(db: SupabaseClient, orderId: string): 
   if (!order || order.provider !== "razorpay") return false;
   const list = await razorpay(`/orders/${encodeURIComponent(orderId)}/payments`);
   for (let p of list?.items ?? []) {
-    if (p.order_id !== orderId || p.amount !== order.amount) continue;
+    if (p.order_id !== orderId || p.amount !== order.amount || String(p.currency).toUpperCase() !== order.currency) continue;
     if (p.status === "authorized") {
       p = await razorpay(`/payments/${encodeURIComponent(p.id)}/capture`, {
         method: "POST",
