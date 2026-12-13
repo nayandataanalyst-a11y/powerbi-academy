@@ -492,7 +492,9 @@ async function quizView() {
   const gate = await quizGate();
   if (!gate.unlocked) { $('app').querySelector('main').innerHTML = lockedQuizHtml(gate); return; }
   const { data: qs, error } = await withCourse(sb.from('questions').select('*')).order('id');
-  if (error || !qs?.length) { $('app').querySelector('main').innerHTML = `<div class="card">Could not load questions. ${esc(error?.message || '')}</div>`; return; }
+  if (error) { $('app').querySelector('main').innerHTML = `<div class="card">Could not load questions. ${esc(error.message || '')}</div>`; return; }
+  // A course that is still being released has no quiz questions yet: say so instead of showing an error.
+  if (!qs?.length) { $('app').querySelector('main').innerHTML = `<h1>Final quiz</h1><div class="card"><p style="margin:0">The final quiz opens when the course is complete. New lessons are added every week, so keep going with the lessons and come back here at the end.</p><p style="margin:12px 0 0"><a class="btn" href="#/home">Back to the lessons</a></p></div>`; return; }
   const { data: aid, error: e2 } = await sb.rpc('start_attempt', courseArg());
   if (e2) { $('app').querySelector('main').innerHTML = `<div class="card">Could not start the quiz. ${esc(e2.message)}</div>`; return; }
   QZ = { qs, aid, i: 0, res: {}, score: 0 };
