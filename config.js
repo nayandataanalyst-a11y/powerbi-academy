@@ -25,7 +25,7 @@ window.CONFIG = {
   // Manual UPI (Google Pay, PhonePe, Paytm...). Students pay you directly, then send
   // proof; you unlock them with "Give free access" in the trainer view.
   // Set UPI_ID to "" to switch this off once Razorpay is live.
-  UPI_ID: "nayan.grems@okhdfcbank",
+  UPI_ID: "", // was "nayan.grems@okhdfcbank"; Razorpay now covers UPI with instant access
   UPI_NAME: "Nayan Dholakia",
   UPI_AMOUNT: "11.00",
   UPI_CONTACT: "WhatsApp +91 6352740074", // shown to students as where to send proof
