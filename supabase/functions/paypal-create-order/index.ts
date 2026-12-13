@@ -1,6 +1,7 @@
 // Creates a PayPal order (USD) for the signed-in user and the chosen course. The price comes
 // from courses.price_usd (or the PAYPAL_PRICE_USD secret for course 1), never from the browser.
-import { admin, loadCourse, cors, json, paypal, paypalPriceFor, requireUser } from "../_shared/common.ts";
+// An optional coupon or referral code is checked and applied on the server.
+import { admin, applyCode, loadCourse, cors, json, MIN_CHARGE, paypal, paypalPriceFor, readCode, requireUser } from "../_shared/common.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
@@ -16,7 +17,12 @@ Deno.serve(async (req) => {
     const { data: enrolled } = await db.from("enrolments").select("user_id").eq("user_id", user.id).eq("course_id", course.id).maybeSingle();
     if (enrolled) return json(req, { error: "You are already enrolled" }, 409);
 
-    const price = paypalPriceFor(course);
+    const list = paypalPriceFor(course);
+    const priced = await applyCode(db, user.id, course.id, await readCode(req), { inr: null, usd: list.cents });
+    if (priced.error) return json(req, { error: priced.error }, 400);
+    if (priced.usd === 0) return json(req, { error: "This code makes the course free. Use the \"Join free\" button instead." }, 400);
+    const cents = Math.max(priced.usd!, MIN_CHARGE);
+    const price = { value: (cents / 100).toFixed(2), cents };
     const order = await paypal("/v2/checkout/orders", {
       method: "POST",
       headers: { "PayPal-Request-Id": crypto.randomUUID() },
@@ -31,7 +37,7 @@ Deno.serve(async (req) => {
       }),
     });
 
-    const { error } = await db.from("orders").insert({ id: order.id, provider: "paypal", user_id: user.id, course_id: course.id, amount: price.cents, currency: "USD" });
+    const { error } = await db.from("orders").insert({ id: order.id, provider: "paypal", user_id: user.id, course_id: course.id, amount: price.cents, currency: "USD", code: priced.code, list_amount: list.cents });
     if (error) throw error;
     return json(req, { order_id: order.id });
   } catch (e) {
