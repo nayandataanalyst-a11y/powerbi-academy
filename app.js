@@ -120,8 +120,30 @@ function footer() {
   ${C.INSTAGRAM_URL ? `<a target="_blank" rel="noopener" href="${esc(C.INSTAGRAM_URL)}">Instagram</a>` : ''}` : '';
   return `<footer class="foot">${social}${policies}</footer>`;
 }
-function priceTag() {
-  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(cf('price_label'))}</b>${cf('regular_price_label') ? ` <s class="sub" style="font-size:16px">${esc(cf('regular_price_label'))}</s>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
+/* ---------- currency: rupees in India, US dollars elsewhere ---------- */
+// A guess from the device's time zone (then its language), which the visitor can override
+// with the "Pay in" switch. It only picks which price to show and ask for: the amount is
+// always set on the server from the course row.
+function visitorCurrency() {
+  try { const s = localStorage.getItem('currency'); if (s === 'INR' || s === 'USD') return s; } catch (e) {}
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  if (tz) return /^Asia\/(Kolkata|Calcutta)$/.test(tz) ? 'INR' : 'USD';
+  return /-IN$/i.test(navigator.language || '') ? 'INR' : 'USD';
+}
+const usdOk = v => /^\d+(\.\d{2})?$/.test(String(v || '')) && +v >= 1;
+const usdLabel = v => 'US$' + (+v % 1 ? (+v).toFixed(2) : String(+v));
+// True when this visitor should see and pay the course's US$ price.
+const inUsd = (c = COURSE) => !!c && usdOk(c.price_usd) && visitorCurrency() === 'USD';
+function priceTag(usd = inUsd()) {
+  const now = usd ? usdLabel(cf('price_usd')) : cf('price_label');
+  const old = usd ? (usdOk(cf('regular_price_usd')) ? usdLabel(cf('regular_price_usd')) : '') : cf('regular_price_label');
+  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(now)}</b>${old ? ` <s class="sub" style="font-size:16px">${esc(old)}</s>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
+}
+// "Pay in ₹ / US$" switch, shown only when the course has a US$ price.
+function currencySwitch() {
+  if (!usdOk(cf('price_usd'))) return '';
+  const cur = visitorCurrency(), b = (k, t) => `<button class="${cur === k ? '' : 'sec'} cur-pick" data-cur="${k}" style="padding:4px 12px;font-size:13px">${t}</button>`;
+  return `<p class="sub" style="font-size:13px;margin:0 0 10px">Pay in: ${b('INR', '₹ Indian rupees')} ${b('USD', 'US$ (outside India)')}</p>`;
 }
 function route() {
   const h = location.hash.replace('#/', '') || 'home';
@@ -143,7 +165,7 @@ function route() {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(C.PRICE_LABEL)}</b></p>` : ''}
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(visitorCurrency() === 'USD' && C.PRICE_LABEL_INTL ? C.PRICE_LABEL_INTL : C.PRICE_LABEL)}</b></p>` : ''}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
@@ -236,11 +258,13 @@ async function enrolView(note = '') {
   <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
-  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Pay online</h2>${priceTag()}<p class="sub">One-time payment &middot; instant access</p>
-  <button id="pay">Pay with UPI, card or netbanking</button>
-  <p class="sub" style="font-size:13px">Processed securely by Razorpay. Outside India? International Visa and Mastercard cards are accepted: you are charged in Indian rupees and your bank converts it.</p></div>` : ''}
+  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Pay online</h2>${currencySwitch()}${priceTag()}<p class="sub">One-time payment &middot; instant access</p>
+  <button id="pay">${inUsd() ? 'Pay by card in US$' : 'Pay with UPI, card or netbanking'}</button>
+  <p class="sub" style="font-size:13px">Processed securely by Razorpay. ${inUsd()
+    ? 'International Visa and Mastercard cards are accepted, charged in US dollars.'
+    : (usdOk(cf('price_usd')) ? 'Outside India? Choose US$ above to pay the international price by card.' : 'Outside India? International Visa and Mastercard cards are accepted: you are charged in Indian rupees and your bank converts it.')}</p></div>` : ''}
   ${C.UPI_ID ? upiCard() : ''}
-  ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
+  ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(usdOk(cf('price_usd')) ? usdLabel(cf('price_usd')) : C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
   <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
   <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
   <p><button class="sec" id="chk">I have already paid</button></p>
@@ -250,6 +274,10 @@ async function enrolView(note = '') {
   $('chk').onclick = checkPaid;
   autoCheckPaid();
   if ($('pay')) $('pay').onclick = startPayment;
+  document.querySelectorAll('.cur-pick').forEach(b => b.onclick = () => {
+    try { localStorage.setItem('currency', b.dataset.cur); } catch (e) {}
+    enrolView();
+  });
   if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
 }
@@ -274,7 +302,7 @@ function upiButtons() {
 }
 function upiCard() {
   return `<div class="card"><h2>${C.RAZORPAY_ENABLED !== false ? 'Or pay' : 'Pay'} directly by UPI</h2>
-  ${priceTag()}<p class="sub">Google Pay, PhonePe, Paytm or any UPI app</p>
+  ${priceTag(false)}<p class="sub">Google Pay, PhonePe, Paytm or any UPI app</p>
   <div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
   <div style="text-align:center"><div id="upiqr" style="background:${C.UPI_QR_IMAGE ? '#1f2023' : '#fff'};padding:${C.UPI_QR_IMAGE ? 0 : 8}px;border-radius:12px;overflow:hidden;width:220px;height:220px;display:flex;align-items:center;justify-content:center;color:#333">${C.UPI_QR_IMAGE ? `<img src="${esc(C.UPI_QR_IMAGE)}" alt="Google Pay UPI QR code for ${esc(C.UPI_ID)}" style="width:100%;height:100%;object-fit:contain">` : 'Loading QR...'}</div>
   ${C.UPI_QR_IMAGE ? `<p style="margin:8px 0 0"><b>Enter ${esc(cf('price_label'))} as the amount</b></p>` : `<p class="sub" style="margin:8px 0 0;font-size:13px">Amount is filled in for you</p>`}</div>
@@ -325,7 +353,7 @@ async function startPayment() {
   er.className = 'err'; er.textContent = 'Starting payment...'; btn.disabled = true;
   try {
     if (!window.Razorpay) throw new Error('The payment window could not load. Check your connection or ad blocker and try again.');
-    const o = await callFn('create-order', { course_id: COURSE.id });
+    const o = await callFn('create-order', { course_id: COURSE.id, currency: inUsd() ? 'USD' : 'INR' });
     const rzp = new Razorpay({
       key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
       name: C.COURSE_NAME, description: SITE_NAME().slice(0, 250),
@@ -339,7 +367,10 @@ async function startPayment() {
       modal: { ondismiss: () => { er.textContent = 'Payment cancelled.'; btn.disabled = false; } }
     });
     rzp.on('payment.failed', r => { er.className = 'err'; er.textContent = 'Payment failed: ' + (r.error?.description || 'please try again.'); btn.disabled = false; });
-    rzp.open(); er.textContent = '';
+    rzp.open();
+    // US$ payments were refused by Razorpay, so the server made a rupee order instead.
+    er.className = 'err ok';
+    er.textContent = o.fallback ? `US$ payments are not available right now, so you are paying ${cf('price_label') || 'the rupee price'} in Indian rupees. Your bank converts it.` : '';
   } catch (e) { er.className = 'err'; er.textContent = e.message; btn.disabled = false; }
 }
 // Asks the server to check with Razorpay, for payments whose checkout callback never
@@ -582,7 +613,9 @@ function bindBatches(batches) {
 async function coursesView() {
   const list = visibleCourses(), isT = profile.role === 'trainer';
   // Show the price on every card, for the trainer too, so they see what students see.
-  const price = c => c.price_label
+  const price = c => inUsd(c)
+    ? `${usdOk(c.regular_price_usd) ? `<s class="sub">${esc(usdLabel(c.regular_price_usd))}</s> ` : ''}<b style="color:var(--yel)">${esc(usdLabel(c.price_usd))}</b>`
+    : c.price_label
     ? `${c.regular_price_label ? `<s class="sub">${esc(c.regular_price_label)}</s> ` : ''}<b style="color:var(--yel)">${esc(c.price_label)}</b>`
     : (isT ? '<span class="tag warn">No price set</span>' : '');
   const body = `<h1>Courses</h1><p class="sub">Choose a course to open, or see what is inside before you join.</p>

@@ -173,6 +173,25 @@ switching Razorpay or PayPal on, because enrolments are now one row per student 
    `https://jayvanibiacademy.com,https://www.jayvanibiacademy.com`.
 5. Redeploy so every function has the latest code:
    `npx supabase functions deploy create-order verify-payment razorpay-webhook`
-6. International cards: once "International payments" is enabled on the Razorpay
-   account, foreign Visa and Mastercard cards work on the same INR orders. No code
-   change is needed. The buyer is charged in INR and their bank converts.
+6. International cards: see "Prices for students outside India" below.
+
+## Prices for students outside India (US$)
+
+Each course can have an **International price in US$** (and an optional crossed-out old
+US$ price) in **Editor > All courses > Settings** (`courses.price_usd`,
+`courses.regular_price_usd`). Run `supabase/migrations/20261221000000_intl_prices.sql` once;
+it adds the column and sets the demo to US$5 and the PL-300 course to US$49 (was US$79).
+
+- The site guesses the visitor's country from the device's time zone (India =
+  `Asia/Kolkata`), then its language. Everyone else sees the US$ price. A
+  **Pay in: ₹ / US$** switch on the join page lets anyone change it; the choice is remembered.
+- `create-order` gets only the course id and `"USD"` or `"INR"`. The amount comes from the
+  course row. US$ orders are Razorpay orders in USD (cards only, no UPI), so this needs
+  International payments active on the Razorpay account.
+- If Razorpay refuses a USD order, `create-order` falls back to the rupee price and the
+  page tells the buyer they are paying in rupees.
+- `verify-payment` and `razorpay-webhook` enrol only when the payment's amount **and**
+  currency match the stored order, so a USD order cannot be settled with a rupee payment.
+- A course with no US$ price is sold in rupees to everyone, as before.
+- `PRICE_LABEL_INTL` in `config.js` is the price shown on the sign-in page to visitors
+  outside India; keep it in step with the demo course's US$ price.

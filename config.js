@@ -19,8 +19,8 @@ window.CONFIG = {
   // Optional: the regular price, shown crossed out next to the promotional price. "" hides it.
   REGULAR_PRICE_LABEL: "₹1,499",
   OFFER_NOTE: "Promotional demo session price",
-  // Razorpay (live): UPI, cards, netbanking and wallets in India, plus international cards
-  // (charged in INR; the card's bank converts). Set to false to hide the button.
+  // Razorpay (live): UPI, cards, netbanking and wallets in India, plus international cards.
+  // Visitors outside India pay the course's US$ price in USD when it has one. Set to false to hide the button.
   RAZORPAY_ENABLED: true,
   // Manual UPI (Google Pay, PhonePe, Paytm...). Students pay you directly, then send
   // proof; you unlock them with "Give free access" in the trainer view.
@@ -31,8 +31,10 @@ window.CONFIG = {
   UPI_CONTACT: "WhatsApp +91 6352740074", // shown to students as where to send proof
   UPI_WHATSAPP: "916352740074", // country code + number, digits only; adds a "Send proof on WhatsApp" button
   UPI_QR_IMAGE: "upi-qr.jpg", // optional: path to your own QR image (e.g. "upi-qr.png"); leave empty to generate one
-  // International students pay by PayPal in USD. The client id is public by design;
+  // Optional PayPal for international students. The client id is public by design;
   // the client secret goes only in Supabase secrets. Leave empty to hide PayPal.
   PAYPAL_CLIENT_ID: "",
-  PRICE_LABEL_INTL: "US$0 (set your price)"
+  // Shown on the sign-in page to visitors outside India. Keep it in step with the demo
+  // course's "International price in US$" (Editor > All courses > Settings).
+  PRICE_LABEL_INTL: "US$5"
 };
