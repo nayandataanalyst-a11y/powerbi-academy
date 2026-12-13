@@ -97,6 +97,39 @@ export function usdCentsFor(course: any): number | null {
   return cents >= 100 ? cents : null;
 }
 
+// Reads the optional coupon or referral code the buyer typed (letters, digits, - and _).
+export async function readCode(req: Request): Promise<string> {
+  try {
+    const b = await req.clone().json();
+    const c = typeof b?.code === "string" ? b.code.trim().toUpperCase() : "";
+    return /^[A-Z0-9_-]{3,30}$/.test(c) ? c : "";
+  } catch { return ""; }
+}
+
+// Applies a coupon or referral code on the server (price_quote in the database), to both the
+// rupee and the US$ price, so a code works whichever currency the order ends up in.
+// Bases and results are in the smallest unit (paise / cents); null = not sold in that currency.
+export async function applyCode(
+  db: SupabaseClient, userId: string, courseId: number, code: string, base: { inr: number | null; usd: number | null },
+): Promise<{ inr: number | null; usd: number | null; code: string | null; error?: string }> {
+  if (!code) return { ...base, code: null };
+  const { data, error } = await db.rpc("price_quote", {
+    p_user: userId, p_course: courseId, p_code: code, p_base_inr: base.inr, p_base_usd: base.usd,
+  });
+  if (error) throw error;
+  if (!data?.ok) return { ...base, code: null, error: data?.error ?? "This code is not valid." };
+  const pick = (v: unknown, b: number | null) => {
+    if (b === null) return null;
+    const n = Number(v);
+    if (v === null || v === undefined || !Number.isInteger(n) || n < 0 || n > b) throw new Error("price_quote returned a bad amount");
+    return n;
+  };
+  return { inr: pick(data.inr, base.inr), usd: pick(data.usd, base.usd), code: data.code };
+}
+
+// Smallest amount Razorpay and PayPal accept: ₹1 or US$1.
+export const MIN_CHARGE = 100;
+
 export function coursePrice(): number {
   const paise = Number(env("COURSE_PRICE_PAISE"));
   if (!Number.isInteger(paise) || paise < 100) throw new Error("COURSE_PRICE_PAISE must be a whole number of paise, at least 100");
@@ -151,7 +184,7 @@ export async function markPaid(
     if (e1) throw e1;
   }
   const { error: e2 } = await db.from("enrolments")
-    .upsert({ user_id: order.user_id, course_id: order.course_id ?? 1, source: order.provider, order_id: orderId },
+    .upsert({ user_id: order.user_id, course_id: order.course_id ?? 1, source: order.provider, order_id: orderId, code: order.code ?? null },
             { onConflict: "user_id,course_id", ignoreDuplicates: true });
   if (e2) throw e2;
   return { ok: true };

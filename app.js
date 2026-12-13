@@ -161,7 +161,7 @@ function route() {
   if (page === 'certificate') return certView();
   if (page === 'slides') return slidesView(+arg || 1);
   if (page === 'notifications') return notificationsView();
-  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs).then(emailSettingsCard);
+  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs).then(emailSettingsCard).then(growthTrainerCard);
   if (page === 'editor' && profile.role === 'trainer' && viewAs !== 'student') return editorRoute(arg, h.split('/')[2]);
   return homeView();
 }
@@ -263,7 +263,8 @@ async function callFn(name, body) {
   return data;
 }
 async function enrolView(note = '') {
-  const { data: outline } = await sb.rpc('course_outline', courseArg());
+  const [{ data: outline }] = await Promise.all([sb.rpc('course_outline', courseArg()), autoApplyRef()]);
+  const free = freeWithCode();
   $('app').innerHTML = `<header>${logo()}<nav></nav>
   <div class="who">${visibleCourses().length > 1 ? '<a href="#/courses">All courses</a> &nbsp;' : ''}${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
   <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub" style="margin-bottom:8px">${esc(cf('subtitle') || C.COURSE_NAME)}</p>${trainerBadge()}
@@ -271,8 +272,9 @@ async function enrolView(note = '') {
   <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
-  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Pay online</h2>${currencySwitch()}${priceTag()}<p class="sub">One-time payment &middot; instant access</p>
-  <button id="pay">${inUsd() ? 'Pay by card in US$' : 'Pay with UPI, card or netbanking'}</button>
+  ${couponCardHtml()}
+  ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Pay online</h2>${currencySwitch()}${codePriceTag()}<p class="sub">One-time payment &middot; instant access</p>
+  ${free ? '<p class="sub">Your code makes this course free. Use the "Join free" button above.</p>' : `<button id="pay">${inUsd() ? 'Pay by card in US$' : 'Pay with UPI, card or netbanking'}</button>`}
   <p class="sub" style="font-size:13px">Processed securely by Razorpay. ${inUsd()
     ? 'International Visa and Mastercard cards are accepted, charged in US dollars.'
     : (usdOk(cf('price_usd')) ? 'Outside India? Choose US$ above to pay the international price by card.' : 'Outside India? International Visa and Mastercard cards are accepted: you are charged in Indian rupees and your bank converts it.')}</p></div>` : ''}
@@ -288,6 +290,7 @@ async function enrolView(note = '') {
   autoCheckPaid();
   if ($('pay')) $('pay').onclick = startPayment;
   bindCurrencySwitch(enrolView);
+  bindCoupon(() => enrolView());
   if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
 }
@@ -348,7 +351,7 @@ async function paypalButtons() {
   box.innerHTML = '';
   paypal.Buttons({
     style: { layout: 'vertical', shape: 'pill' },
-    createOrder: async () => (await callFn('paypal-create-order', { course_id: COURSE.id })).order_id,
+    createOrder: async () => (await callFn('paypal-create-order', { course_id: COURSE.id, code: appliedCode() })).order_id,
     onApprove: async d => {
       er().className = 'err ok'; er().textContent = 'Payment approved. Confirming...';
       try { await callFn('paypal-capture-order', { order_id: d.orderID }); await waitForEnrolment(); }
@@ -363,7 +366,7 @@ async function startPayment() {
   er.className = 'err'; er.textContent = 'Starting payment...'; btn.disabled = true;
   try {
     if (!window.Razorpay) throw new Error('The payment window could not load. Check your connection or ad blocker and try again.');
-    const o = await callFn('create-order', { course_id: COURSE.id, currency: inUsd() ? 'USD' : 'INR' });
+    const o = await callFn('create-order', { course_id: COURSE.id, currency: inUsd() ? 'USD' : 'INR', code: appliedCode() });
     const rzp = new Razorpay({
       key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
       name: C.COURSE_NAME, description: SITE_NAME().slice(0, 250),
@@ -406,7 +409,7 @@ async function autoCheckPaid() {
 async function waitForEnrolment() {
   for (let i = 0; i < 10; i++) {
     const { data } = await withCourse(sb.from('enrolments').select('user_id').eq('user_id', user.id)).maybeSingle();
-    if (data) { location.hash = '#/home'; return start(); }
+    if (data) { codeUsed(); location.hash = '#/home'; return start(); }
     await new Promise(r => setTimeout(r, 2000));
   }
   enrolView('Your payment is being confirmed. Click "I have already paid" in a minute.');
@@ -423,6 +426,7 @@ async function homeView() {
   <div class="grid">${LESSONS.map(l => `<a class="lesson" href="#/lesson/${l.id}"><b>${lessonNo(l)}. ${esc(l.title)}</b>${progress.has(l.id)?'<span class="tag done">Done</span>':''}<br><small>${l.mins} min</small></a>`).join('')}
   <a class="lesson" href="#/slides"><b>Interactive training slides</b><br><small>Click through the full deck inside the portal</small></a>
   <a class="lesson" href="#/quiz"><b>Final quiz</b>${gate.unlocked ? '' : '<span class="tag warn">Locked</span>'}<br><small>${gate.unlocked ? 'Instant feedback &middot; score saved' : 'Opens after all lessons and slides'}</small></a></div>`);
+  referralCard();
 }
 
 /* ---------- lesson ---------- */
@@ -526,7 +530,7 @@ async function quizFinish() {
 
 /* ---------- trainer ---------- */
 let batchFilter = '';
-const reloadTrainer = () => trainerView().then(trainerSubs).then(emailSettingsCard);
+const reloadTrainer = () => trainerView().then(trainerSubs).then(emailSettingsCard).then(growthTrainerCard);
 async function trainerView() {
   shell('trainer', '<p class="sub">Loading students...</p>');
   const slidesTotal = hasCourses ? (COURSE.slide_count || 0) : 0;
