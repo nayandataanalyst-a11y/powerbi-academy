@@ -114,7 +114,7 @@ function trainerLinks(cls = 'btn sec') {
 }
 function footer() {
   const policies = `<nav class="policy-links" aria-label="Policies"><a href="terms.html">Terms</a> <a href="privacy.html">Privacy</a> <a href="refund.html">Refunds</a> <a href="shipping.html">Delivery</a> <a href="contact.html">Contact us</a></nav>`;
-  const social = C.LINKEDIN_URL || C.YOUTUBE_URL || C.INSTAGRAM_URL ? `<span>Enjoyed the session? Connect with ${esc(C.TRAINER)} and share your review:</span>
+  const social = C.LINKEDIN_URL || C.YOUTUBE_URL || C.INSTAGRAM_URL ? `<span>Follow ${esc(C.TRAINER)} for Power BI tips, and share your feedback:</span>
   ${C.LINKEDIN_URL ? `<a target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">LinkedIn</a>` : ''}
   ${C.YOUTUBE_URL ? `<a target="_blank" rel="noopener" href="${esc(C.YOUTUBE_URL)}">YouTube</a>` : ''}
   ${C.INSTAGRAM_URL ? `<a target="_blank" rel="noopener" href="${esc(C.INSTAGRAM_URL)}">Instagram</a>` : ''}` : '';
