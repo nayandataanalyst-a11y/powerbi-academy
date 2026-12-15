@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leave request app with manager approval | Jayvani BI Academy</title>
+<link rel="canonical" href="https://jayvanibiacademy.com/projects/hr-app.html"><link rel="icon" type="image/png" href="../img/icon.png">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Jayvani BI Academy"><meta property="og:title" content="Leave request app with manager approval">
+<meta property="og:description" content="Leave request app with manager approval. Employees request leave on their phone; managers approve in the same app. Interactive Power Apps-style app from Jayvani BI Academy."><meta property="og:url" content="https://jayvanibiacademy.com/projects/hr-app.html">
+<meta property="og:image" content="https://jayvanibiacademy.com/projects/img/hr-app.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Leave request app with manager approval. Employees request leave on their phone; managers approve in the same app. Interactive Power Apps-style app from Jayvani BI Academy.">
+<style>
+:root{--acc:#5b4bb7;--acc2:#ece9fb;--ink:#2a2433;--mut:#6b6273;--bg:#f7f3ec;--line:#e7dfd2;--ok:#2f7d4f;--bad:#c2410c;--wait:#b7791f}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:#e8e1d6;color:var(--ink)}
+.stage{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding:18px 14px}
+.tag{width:100%;text-align:center;font-size:12px;color:#5d5463;margin:0}
+.phone{width:390px;max-width:100%;background:#17131f;border-radius:40px;padding:12px;box-shadow:0 18px 40px #0003}
+.app{background:var(--bg);border-radius:30px;overflow:hidden;height:760px;display:flex;flex-direction:column}
+.hdr{background:var(--acc);color:#fff;padding:18px 18px 14px}.hdr small{opacity:.8}.hdr h1{margin:2px 0 0;font-size:21px}
+.scr{flex:1;overflow:auto;padding:14px}
+.nav{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);background:#fff}
+.nav button{border:0;background:none;padding:10px 0 12px;font:inherit;font-size:13px;color:var(--mut);cursor:pointer;position:relative}
+.nav button[aria-current=true]{color:var(--acc);font-weight:700}.nav button[aria-current=true]::after{content:"";position:absolute;left:30%;right:30%;top:0;height:3px;background:var(--acc);border-radius:2px}
+.badge{display:inline-block;min-width:18px;background:var(--bad);color:#fff;border-radius:9px;font-size:11px;padding:0 5px;margin-left:4px}
+.bal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.bal div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}.bal b{display:block;font-size:24px}.bal span{font-size:12px;color:var(--mut)}
+.bal small{display:block;font-size:11.5px;color:var(--wait)}
+h2{font-size:15px;margin:14px 0 8px}
+.req{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:8px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.req b{display:block}.req small{color:var(--mut)}
+.chip{font-size:12px;font-weight:700;border-radius:12px;padding:3px 9px;white-space:nowrap}.Pending{background:#fdf2dc;color:#8a5a0f}.Approved{background:#dff3e6;color:#1f6b3e}.Rejected{background:#fde5da;color:#9a330a}
+.btn{display:block;width:100%;background:var(--acc);color:#fff;border:0;border-radius:24px;padding:12px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.btn.sec{background:#fff;color:var(--acc);border:2px solid var(--acc)}
+.btn:focus-visible,input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px}
+label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid #cfc5b5;border-radius:10px;background:#fff;color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.calc{background:var(--acc2);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:14px}.calc b{font-size:18px}
+.err{color:var(--bad);font-size:13.5px;min-height:20px;margin:6px 0}
+.ap{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}.ap .acts{display:flex;gap:8px;margin-top:10px}
+.ap .acts button{flex:1;border-radius:20px;padding:9px;font:inherit;font-weight:700;cursor:pointer;border:2px solid var(--ok);background:#fff;color:var(--ok)}.ap .acts button.r{border-color:var(--bad);color:var(--bad)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#2e2357;color:#fff;padding:10px 18px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none}
+.side{max-width:420px;font-size:14px;line-height:1.55;color:#3d3544}
+.side h3{margin:6px 0 6px;font-size:17px;color:#2e2357}
+.fx{font-family:Consolas,monospace;font-size:12.5px;background:#fffdf9;border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;margin:0 0 12px;color:#3b3346}
+.empty{color:var(--mut);font-size:14px;text-align:center;padding:20px}
+</style></head><body>
+<style>.sitebar{background:#071230;color:#fff;font-family:Calibri,"Segoe UI",Arial,sans-serif}.sitebar .in{max-width:1320px;margin:0 auto;padding:10px 14px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sitebar a{color:#fff;text-decoration:none;font-weight:600}.sitebar .lg{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}.sitebar .lg span{color:#f2c811}.sitebar .lg img{width:28px;height:28px;border-radius:6px}
+.sitebar nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.sitebar .back{border:2px solid #38c8ff;border-radius:20px;padding:5px 14px}.sitebar .cta{background:#f2c811;color:#071230;border-radius:20px;padding:7px 16px}
+.case{max-width:900px;margin:18px auto 30px;padding:0 18px;color:#1b2733;font-family:"Segoe UI",Calibri,Arial,sans-serif;line-height:1.6;font-size:16.5px}
+.case h2{font-size:26px;color:#0f2741;margin:0 0 4px;line-height:1.25}.case .k{color:#2a8c86;font-weight:700;font-size:14px}.case h3{color:#0f2741;font-size:19px;margin:22px 0 6px}
+.case li{margin:5px 0}.case .join{background:#0f2741;color:#fff;border-radius:14px;padding:16px 20px;margin-top:24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.case .join p{margin:0}.case .join b{color:#f2c811}.case .join a{background:#f2c811;color:#071230;border-radius:20px;padding:9px 20px;font-weight:700;text-decoration:none}
+body.t-dark .case,body.t-dark .case h2,body.t-dark .case h3{color:#e6edf3}</style>
+<div class="sitebar"><div class="in"><a class="lg" href="/"><img src="../img/icon.png" alt="" width="28" height="28">Jayvani <span>BI</span> Academy</a>
+<nav><a class="back" href="/#projects">← All projects</a><a href="hospital-app.html">Next: Healthcare app →</a><a class="cta" href="/#/join">Learn to build this · ₹11 / US$5</a></nav></div></div><div class="stage">
+<p class="tag">Power Apps-style canvas app prototype · phone layout · synthetic data (Halden Systems)</p>
+<div class="phone"><div class="app">
+<div class="hdr"><small id="hs">Halden Systems · Leave</small><h1 id="ht">Hi Priya</h1></div>
+<div class="scr" id="scr"></div>
+<nav class="nav" aria-label="App screens"><button data-s="home" aria-current="true">Home</button><button data-s="new" aria-current="false">New request</button><button data-s="approve" aria-current="false">Approvals<span class="badge" id="bd"></span></button></nav>
+</div></div>
+<aside class="side"><h3>How this app is built</h3>
+<p>Data lives in two SharePoint lists (or Dataverse tables): <b>LeaveRequests</b> and <b>LeaveBalances</b>. Three screens share one bottom navigation. Try it: request leave on <b>New request</b>, then switch to <b>Approvals</b> (Priya's manager view) to approve or reject it.</p>
+<pre class="fx">// Working days between two dates (lblDays.Text)
+With({d: AddColumns(Sequence(DateDiff(dpStart.SelectedDate, dpEnd.SelectedDate) + 1, 0),
+        "Day", DateAdd(dpStart.SelectedDate, Value))},
+  CountIf(d, Weekday(Day, StartOfWeek.Monday) &lt;= 5))</pre>
+<pre class="fx">// Submit: OnSelect
+If(varDays &gt; LookUp(LeaveBalances, Employee = User().Email &amp;&amp; Type = drpType.Selected.Value).Remaining,
+   Notify("Not enough balance", NotificationType.Error),
+   Patch(LeaveRequests, Defaults(LeaveRequests),
+     {Employee: User().Email, Type: drpType.Selected.Value, Start: dpStart.SelectedDate,
+      End: dpEnd.SelectedDate, Days: varDays, Status: "Pending"});
+   Navigate(scrHome, ScreenTransition.Cover))</pre>
+<pre class="fx">// Approve button: OnSelect (manager screen)
+Patch(LeaveRequests, ThisItem, {Status: "Approved", ApprovedBy: User().FullName})</pre>
+<p>In the course we add a Power Automate flow that emails the manager when a request is created and the employee when it is approved.</p></aside>
+</div>
+<section class="case" aria-labelledby="case-h"><span class="k">Power Apps project · Power Apps · People &amp; HR</span><h2 id="case-h">Leave request app with manager approval</h2>
+<h3>The problem</h3><p>Leave was requested by email and tracked in a spreadsheet, so balances were often wrong and approvals got lost.</p><h3>The app</h3><p>A phone app with live balances, a request form that counts working days and blocks requests above the balance, and a manager screen to approve or reject.</p><h3>How it is built</h3><ul><li>Canvas app, phone layout with bottom navigation</li><li>LeaveRequests and LeaveEntitlements tables</li><li>Working-day calculation with Sequence and Weekday in Power Fx</li><li>Power Automate emails for new requests and decisions</li></ul>
+<div class="join"><p>Learn to build apps like this. Power BI Business-First demo: <b>₹11 in India · US$5 outside India</b></p><a href="/#/join">Start the demo</a></div></section>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ENT={'Annual leave':24,'Sick leave':8,'Work from home':12};
+const reqs=[
+ {who:'Priya',type:'Annual leave',s:'2026-02-09',e:'2026-02-13',days:5,status:'Approved',note:'Family trip'},
+ {who:'Priya',type:'Sick leave',s:'2026-03-04',e:'2026-03-04',days:1,status:'Approved',note:''},
+ {who:'Priya',type:'Work from home',s:'2026-03-20',e:'2026-03-20',days:1,status:'Approved',note:''},
+ {who:'Rohan',type:'Annual leave',s:'2026-04-06',e:'2026-04-10',days:5,status:'Pending',note:'Wedding in Pune'},
+ {who:'Meera',type:'Work from home',s:'2026-03-30',e:'2026-03-31',days:2,status:'Pending',note:'Home repairs'}];
+let scr='home';
+const fmt=d=>new Date(d+'T00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const wd=(a,b)=>{let n=0;for(let d=new Date(a+'T00:00');d<=new Date(b+'T00:00');d.setDate(d.getDate()+1)){const w=d.getDay();if(w&&w<6)n++}return n};
+const used=(t,st)=>reqs.filter(r=>r.who=='Priya'&&r.type==t&&st.includes(r.status)).reduce((s,r)=>s+r.days,0);
+const left=t=>ENT[t]-used(t,['Approved','Pending']);
+function toast(t){const el=$('toast');el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>el.style.opacity=0,2200)}
+function go(s){scr=s;document.querySelectorAll('.nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.s==s));render()}
+function item(r,who){return `<div class="req"><div><b>${esc(who?r.who+' · ':'')}${esc(r.type)}</b><small>${fmt(r.s)}${r.e!=r.s?' – '+fmt(r.e):''} · ${r.days} day${r.days>1?'s':''}</small></div><span class="chip ${r.status}">${r.status}</span></div>`}
+function render(){
+ const pend=reqs.filter(r=>r.who!='Priya'&&r.status=='Pending').length+reqs.filter(r=>r.who=='Priya'&&r.status=='Pending'&&r.mgr).length;
+ const P=reqs.filter(r=>r.status=='Pending');$('bd').textContent=P.length||'';$('bd').hidden=!P.length;
+ $('ht').textContent=scr=='approve'?'Team approvals':scr=='new'?'New leave request':'Hi Priya';
+ $('hs').textContent=scr=='approve'?'Manager view · Anjali Rao':'Halden Systems · Leave';
+ if(scr=='home'){
+  $('scr').innerHTML=`<div class="bal">${Object.keys(ENT).map(t=>{const p=used(t,['Pending']);return `<div><span>${t.replace(' leave','')}</span><b>${left(t)}</b><span>of ${ENT[t]} left</span>${p?`<small>${p} pending</small>`:''}</div>`}).join('')}</div>
+  <button class="btn" id="nb">+ Request leave</button><h2>My requests</h2>${reqs.filter(r=>r.who=='Priya').slice().reverse().map(r=>item(r)).join('')}`;
+  $('nb').onclick=()=>go('new')}
+ if(scr=='new'){
+  $('scr').innerHTML=`<form id="f" novalidate><label for="ty">Leave type</label><select id="ty">${Object.keys(ENT).map(t=>`<option>${t}</option>`).join('')}</select>
+  <div class="two"><div><label for="ds">From</label><input type="date" id="ds" value="2026-04-13"></div><div><label for="de">To</label><input type="date" id="de" value="2026-04-15"></div></div>
+  <div class="calc" id="calc"></div><label for="nt">Reason (optional)</label><textarea id="nt" rows="2" placeholder="Visible to your manager"></textarea>
+  <div class="err" id="er" role="alert"></div><button class="btn" type="submit">Submit request</button><p></p><button class="btn sec" type="button" id="cx">Cancel</button></form>`;
+  const upd=()=>{const t=$('ty').value,a=$('ds').value,b=$('de').value;const d=a&&b&&b>=a?wd(a,b):0;$('calc').innerHTML=`Working days: <b>${d}</b> · Balance after: <b>${left(t)-d}</b> of ${ENT[t]}`;return d};
+  ['ty','ds','de'].forEach(i=>$(i).oninput=upd);upd();$('cx').onclick=()=>go('home');
+  $('f').onsubmit=e=>{e.preventDefault();const t=$('ty').value,a=$('ds').value,b=$('de').value,d=upd();
+   if(!a||!b||b<a){$('er').textContent='The end date must be on or after the start date.';return}
+   if(!d){$('er').textContent='Those dates are a weekend. Choose at least one working day.';return}
+   if(d>left(t)){$('er').textContent=`Not enough ${t.toLowerCase()}: you have ${left(t)} day(s) left.`;return}
+   reqs.push({who:'Priya',type:t,s:a,e:b,days:d,status:'Pending',note:$('nt').value});toast('Request sent to your manager');go('home')}}
+ if(scr=='approve'){
+  const P=reqs.filter(r=>r.status=='Pending');
+  $('scr').innerHTML=(P.length?P.map(r=>`<div class="ap">${item(r,1).replace('class="req"','class="req" style="border:0;padding:0;margin:0"')}${r.note?`<small style="color:#6b6273">“${esc(r.note)}”</small>`:''}<div class="acts"><button data-i="${reqs.indexOf(r)}" data-a="Approved">Approve</button><button class="r" data-i="${reqs.indexOf(r)}" data-a="Rejected">Reject</button></div></div>`).join(''):'<p class="empty">Nothing waiting for approval.</p>')+
+  `<h2>Decided this month</h2>${reqs.filter(r=>r.status!='Pending'&&r.s>='2026-03-01').map(r=>item(r,1)).join('')}`;
+  $('scr').querySelectorAll('.acts button').forEach(b=>b.onclick=()=>{const r=reqs[+b.dataset.i];r.status=b.dataset.a;toast(`${r.who}'s request ${r.status.toLowerCase()}`);render()})}
+}
+document.querySelector('.nav').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.s)};
+render();
+}
+</script></body></html>

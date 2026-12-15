@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hospital bed board: find a free bed without a phone call | Jayvani BI Academy</title>
+<link rel="canonical" href="https://jayvanibiacademy.com/projects/hospital-app.html"><link rel="icon" type="image/png" href="../img/icon.png">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Jayvani BI Academy"><meta property="og:title" content="Hospital bed board: find a free bed without a phone call">
+<meta property="og:description" content="Hospital bed board: find a free bed without a phone call. Bed managers see every ward, discharge, clean and admit from the emergency queue. Interactive Power Apps-style app from Jayvani BI Academy."><meta property="og:url" content="https://jayvanibiacademy.com/projects/hospital-app.html">
+<meta property="og:image" content="https://jayvanibiacademy.com/projects/img/hospital-app.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Hospital bed board: find a free bed without a phone call. Bed managers see every ward, discharge, clean and admit from the emergency queue. Interactive Power Apps-style app from Jayvani BI Academy.">
+<style>
+:root{--acc:#0e7490;--ink:#15303a;--mut:#53707a;--bg:#eef5f6;--line:#d3e4e7;--occ:#0b4f5c;--free:#15803d;--clean:#d97706;--blk:#94a3b8;--bad:#dc2626}
+*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:#cfe0e3;color:var(--ink)}
+.stage{max-width:1220px;margin:0 auto;padding:18px 14px}.tag{font-size:12px;color:#3f5f68;margin:0 0 8px;text-align:center}
+.device{background:#0b1a1f;border-radius:22px;padding:14px;box-shadow:0 18px 40px #0004}
+.app{background:var(--bg);border-radius:10px;overflow:hidden;min-height:680px;display:flex;flex-direction:column}
+.hdr{background:var(--occ);color:#fff;display:flex;align-items:center;gap:14px;padding:12px 18px;flex-wrap:wrap}.hdr b{font-size:18px}.hdr .sp{flex:1}
+.hdr select{font:inherit;font-size:14px;padding:6px 10px;border-radius:6px;border:0;background:#e0f4f7;color:var(--ink)}
+.tabs{display:flex;gap:4px;padding:10px 18px 0;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#fff}
+.tabs button{border:0;background:none;font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent}
+.tabs button[aria-selected=true]{color:var(--acc);font-weight:700;border-bottom-color:var(--acc)}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 300px;flex:1;min-height:0}
+.main{padding:14px 18px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpis>div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 12px}.kpis span{font-size:12.5px;color:var(--mut)}.kpis b{display:block;font-size:23px;font-variant-numeric:tabular-nums}
+.occbar{height:8px;border-radius:4px;background:#e3eef0;margin-top:5px;overflow:hidden}.occbar i{display:block;height:100%}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--mut);margin:0 0 8px;flex-wrap:wrap}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.beds{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
+.bed{border:0;border-radius:8px;padding:7px 6px;min-height:58px;text-align:left;font:inherit;font-size:12px;cursor:pointer;color:#fff;line-height:1.3}
+.bed b{display:block;font-size:13px}.bed.Occupied{background:var(--occ)}.bed.Free{background:#e5f4ea;color:#14532d;border:2px dashed var(--free)}.bed.Cleaning{background:#fef3c7;color:#78350f;border:2px solid var(--clean)}
+.bed[aria-pressed=true]{outline:3px solid #f59e0b;outline-offset:2px}.bed:focus-visible{outline:3px solid #0ea5e9}
+.bed .dd{display:inline-block;background:#fbbf24;color:#111;border-radius:6px;padding:0 4px;font-weight:700;font-size:10.5px}
+.side{background:#fff;border-left:1px solid var(--line);padding:14px;overflow:auto;max-height:640px}
+.side h3{margin:0 0 8px;font-size:15px}.side h3+p{margin-top:0}
+.q{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:13.5px}
+.q b{display:block}.q small{color:var(--mut)}.q .w{font-weight:700;font-variant-numeric:tabular-nums}.q .w.hi{color:var(--bad)}
+.tri{display:inline-block;width:20px;height:20px;border-radius:50%;color:#fff;font-size:11px;font-weight:700;text-align:center;line-height:20px;margin-right:6px}
+.t1{background:#b91c1c}.t2{background:#ea580c}.t3{background:#ca8a04}.t4{background:#16a34a}.t5{background:#2563eb}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:6px;padding:9px 14px;font:inherit;font-weight:700;cursor:pointer;width:100%;margin-top:8px}
+.btn.sec{background:#fff;color:var(--acc);border:2px solid var(--acc)}.btn.warn{background:var(--clean);color:#111}
+.panel{background:#f4fafb;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+select.full{width:100%;font:inherit;font-size:14px;padding:8px;border-radius:6px;border:1px solid #b6cfd4}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--occ);color:#fff;padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.fx{font-family:Consolas,monospace;font-size:12px;background:#f4fafb;border:1px solid var(--line);border-radius:6px;padding:8px;white-space:pre-wrap;margin:6px 0 0;color:#2c4a52}
+details summary{cursor:pointer;color:var(--mut);font-size:13px;margin-top:8px}
+@media (max-width:860px){.body{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid var(--line);max-height:none}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<style>.sitebar{background:#071230;color:#fff;font-family:Calibri,"Segoe UI",Arial,sans-serif}.sitebar .in{max-width:1320px;margin:0 auto;padding:10px 14px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sitebar a{color:#fff;text-decoration:none;font-weight:600}.sitebar .lg{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px}.sitebar .lg span{color:#f2c811}.sitebar .lg img{width:28px;height:28px;border-radius:6px}
+.sitebar nav{display:flex;gap:16px;align-items:center;flex-wrap:wrap}.sitebar .back{border:2px solid #38c8ff;border-radius:20px;padding:5px 14px}.sitebar .cta{background:#f2c811;color:#071230;border-radius:20px;padding:7px 16px}
+.case{max-width:900px;margin:18px auto 30px;padding:0 18px;color:#1b2733;font-family:"Segoe UI",Calibri,Arial,sans-serif;line-height:1.6;font-size:16.5px}
+.case h2{font-size:26px;color:#0f2741;margin:0 0 4px;line-height:1.25}.case .k{color:#2a8c86;font-weight:700;font-size:14px}.case h3{color:#0f2741;font-size:19px;margin:22px 0 6px}
+.case li{margin:5px 0}.case .join{background:#0f2741;color:#fff;border-radius:14px;padding:16px 20px;margin-top:24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.case .join p{margin:0}.case .join b{color:#f2c811}.case .join a{background:#f2c811;color:#071230;border-radius:20px;padding:9px 20px;font-weight:700;text-decoration:none}
+body.t-dark .case,body.t-dark .case h2,body.t-dark .case h3{color:#e6edf3}</style>
+<div class="sitebar"><div class="in"><a class="lg" href="/"><img src="../img/icon.png" alt="" width="28" height="28">Jayvani <span>BI</span> Academy</a>
+<nav><a class="back" href="/#projects">← All projects</a><a href="retail.html">Next: Retail →</a><a class="cta" href="/#/join">Learn to build this · ₹11 / US$5</a></nav></div></div><div class="stage">
+<p class="tag">Power Apps-style canvas app prototype · tablet layout · synthetic data (Meridian Health), no real patients</p>
+<div class="device"><div class="app">
+<div class="hdr"><b>Bed Board</b><select id="hosp" aria-label="Hospital"><option>City General</option><option>Northside</option><option>Riverside</option></select><span class="sp"></span><span id="clock">Today 10:30 · Site manager view</span></div>
+<div class="tabs" id="tabs" role="tablist"></div>
+<div class="body"><div class="main"><div class="kpis" id="kpis"></div>
+<div class="legend"><span><i style="background:var(--occ)"></i>Occupied</span><span><i style="background:#e5f4ea;border:1px dashed var(--free)"></i>Free</span><span><i style="background:#fef3c7;border:1px solid var(--clean)"></i>Being cleaned</span><span><i style="background:#fbbf24"></i>Discharge today</span></div>
+<div class="beds" id="beds"></div></div>
+<aside class="side" id="side"></aside></div>
+</div></div></div>
+<section class="case" aria-labelledby="case-h"><span class="k">Power Apps project · Power Apps · Healthcare</span><h2 id="case-h">Hospital bed board: find a free bed without a phone call</h2>
+<h3>The problem</h3><p>The site manager phoned every ward to find a free bed while admitted patients waited hours in the emergency department.</p><h3>The app</h3><p>A bed board coloured by status, with occupancy and expected discharges at the top. Tap a free bed to admit the longest-waiting patient, or discharge a patient and send the bed for cleaning.</p><h3>How it is built</h3><ul><li>Canvas app, tablet layout, wrapped gallery of bed tiles</li><li>Beds and EDQueue tables</li><li>Switch-based conditional colours, Patch and Remove in Power Fx</li><li>Pairs with the Hospital operations dashboard in Power BI</li></ul>
+<div class="join"><p>Learn to build apps like this. Power BI Business-First demo: <b>₹11 in India · US$5 outside India</b></p><a href="/#/join">Start the demo</a></div></section>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const BEDS={"City General": {"Cardiology": 48, "General medicine": 107, "Orthopaedics": 40, "Paediatrics": 23, "Respiratory": 65, "Surgery": 60}, "Northside": {"Cardiology": 32, "General medicine": 71, "Orthopaedics": 27, "Paediatrics": 15, "Respiratory": 42, "Surgery": 38}, "Riverside": {"Cardiology": 26, "General medicine": 59, "Orthopaedics": 21, "Paediatrics": 12, "Respiratory": 35, "Surgery": 33}};
+const WARDS=['General medicine','Respiratory','Cardiology','Surgery','Orthopaedics','Paediatrics'];
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const OCC={'City General':.95,'Northside':.89,'Riverside':.84};
+const S={};
+const inits=()=>String.fromCharCode(65+Math.floor(rnd()*26))+'.'+String.fromCharCode(65+Math.floor(rnd()*26))+'.';
+for(const h in OCC){S[h]={};for(const w of WARDS){const n=BEDS[h][w];S[h][w]=Array.from({length:n},(_,i)=>{const r=rnd();const st=r<OCC[h]?'Occupied':r<OCC[h]+.03?'Cleaning':'Free';
+ return {id:w.split(' ').map(x=>x[0]).join('').toUpperCase()+'-'+String(i+1).padStart(2,'0'),st,pt:st=='Occupied'?inits():'',los:st=='Occupied'?1+Math.floor(rnd()*9):0,dd:st=='Occupied'&&rnd()<.14}})}}
+const Q={};for(const h in OCC){Q[h]=Array.from({length:h=='City General'?9:h=='Northside'?5:3},(_,i)=>({pt:inits(),tri:1+Math.floor(rnd()*3)+(rnd()<.2?1:0),ward:WARDS[Math.floor(rnd()*4)],wait:Math.round(60+rnd()*(h=='City General'?420:200))})).sort((a,b)=>b.wait-a.wait)}
+let H='City General',W='General medicine',sel=null;
+const $=id=>document.getElementById(id);
+function toast(t){const el=$('toast');el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>el.style.opacity=0,2200)}
+const hm=m=>Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';
+function render(){
+ const beds=S[H][W],all=Object.values(S[H]).flat();
+ $('tabs').innerHTML=WARDS.map(w=>{const b=S[H][w],f=b.filter(x=>x.st=='Free').length;return `<button role="tab" aria-selected="${w==W}" data-w="${w}">${w} <small>(${f} free)</small></button>`}).join('');
+ const occ=all.filter(b=>b.st=='Occupied').length/all.length,free=all.filter(b=>b.st=='Free').length,dd=all.filter(b=>b.dd).length,cl=all.filter(b=>b.st=='Cleaning').length;
+ const col=occ>.92?'var(--bad)':occ>.85?'var(--clean)':'var(--free)';
+ $('kpis').innerHTML=`<div><span>Hospital occupancy</span><b style="color:${col}">${(occ*100).toFixed(1)}%</b><div class="occbar"><i style="width:${occ*100}%;background:${col}"></i></div></div><div><span>Free beds now</span><b>${free}</b></div><div><span>Being cleaned</span><b>${cl}</b></div><div><span>Expected discharges today</span><b>${dd}</b></div>`;
+ $('beds').innerHTML=beds.map((b,i)=>`<button class="bed ${b.st}" data-i="${i}" aria-pressed="${sel===i}" aria-label="Bed ${b.id}, ${b.st}"><b>${b.id}</b>${b.st=='Occupied'?`${b.pt} · day ${b.los}${b.dd?' <span class="dd">D/C</span>':''}`:b.st=='Free'?'Free':'Cleaning'}</button>`).join('');
+ side()}
+function side(){
+ const beds=S[H][W],q=Q[H];let h='';
+ if(sel!=null){const b=beds[sel];h+=`<div class="panel"><b>Bed ${b.id}</b> · ${W}<br>`;
+  if(b.st=='Occupied')h+=`Patient ${b.pt}, day ${b.los}${b.dd?' · discharge planned today':''}<button class="btn warn" id="dc">Discharge patient</button>`;
+  if(b.st=='Cleaning')h+=`Waiting for cleaning<button class="btn" id="cl">Mark as clean</button>`;
+  if(b.st=='Free')h+=q.length?`Admit from the emergency queue:<select class="full" id="pk" aria-label="Patient to admit" style="margin-top:6px">${q.map((p,i)=>`<option value="${i}">${p.pt} · Cat ${p.tri} · waiting ${hm(p.wait)}</option>`).join('')}</select><button class="btn" id="ad">Admit to ${b.id}</button>`:'No one is waiting in the ED.';
+  h+=`</div>`}
+ else h+=`<div class="panel">Tap a bed to discharge, clean or admit.</div>`;
+ h+=`<h3>Emergency queue · waiting for a bed (${q.length})</h3>`+(q.length?q.map(p=>`<div class="q"><span><span class="tri t${p.tri}">${p.tri}</span>${p.pt}<small> · ${p.ward}</small></span><span class="w ${p.wait>240?'hi':''}">${hm(p.wait)}</span></div>`).join(''):'<p style="color:var(--mut)">Queue is clear.</p>');
+ h+=`<details><summary>Power Fx behind this screen</summary><pre class="fx">// galBeds.Items
+Filter(Beds, Hospital = drpHospital.Selected.Value And Ward = tabWards.Selected.Value)
+// Bed tile Fill
+Switch(ThisItem.Status, "Occupied", ColorValue("#0b4f5c"), "Cleaning", ColorValue("#fef3c7"), ColorValue("#e5f4ea"))
+// Admit: OnSelect
+Patch(Beds, galBeds.Selected, {Status: "Occupied", Patient: drpQueue.Selected.Patient, AdmittedOn: Now()});
+Remove(EDQueue, drpQueue.Selected)
+// Occupancy %
+Text(CountIf(Beds, Hospital = drpHospital.Selected.Value And Status = "Occupied") /
+     CountIf(Beds, Hospital = drpHospital.Selected.Value), "0.0%")</pre></details>`;
+ $('side').innerHTML=h;
+ if($('dc'))$('dc').onclick=()=>{const b=beds[sel];toast(`${b.pt} discharged from ${b.id}; bed sent for cleaning`);Object.assign(b,{st:'Cleaning',pt:'',los:0,dd:false});render()};
+ if($('cl'))$('cl').onclick=()=>{beds[sel].st='Free';toast(`${beds[sel].id} is ready`);render()};
+ if($('ad'))$('ad').onclick=()=>{const p=q.splice(+$('pk').value,1)[0],b=beds[sel];Object.assign(b,{st:'Occupied',pt:p.pt,los:1,dd:false});toast(`${p.pt} admitted to ${b.id} after ${hm(p.wait)} in the ED`);render()};
+}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;W=b.dataset.w;sel=null;render()};
+$('beds').onclick=e=>{const b=e.target.closest('.bed');if(!b)return;sel=+b.dataset.i;render()};
+$('hosp').onchange=e=>{H=e.target.value;sel=null;render()};
+render();
+}
+</script></body></html>
