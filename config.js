@@ -36,5 +36,15 @@ window.CONFIG = {
   PAYPAL_CLIENT_ID: "",
   // Shown on the sign-in page to visitors outside India. Keep it in step with the demo
   // course's "International price in US$" (Editor > All courses > Settings).
-  PRICE_LABEL_INTL: "US$5"
+  PRICE_LABEL_INTL: "US$5",
+  // Optional: a second course announced on the sign-in page under the demo price.
+  // Keep the prices in step with that course's settings (Editor > All courses > Settings).
+  // Set to null to hide it.
+  FEATURED_COURSE: {
+    ID: 2,
+    TITLE: "Power BI PL-300: Business-First",
+    NOTE: "Founding batch price",
+    PRICE_LABEL: "₹1,999", REGULAR_PRICE_LABEL: "₹2,999",
+    PRICE_LABEL_INTL: "US$49", REGULAR_PRICE_LABEL_INTL: "US$79"
+  }
 };
