@@ -177,15 +177,17 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 // The sign-in page can announce a second course (config.js FEATURED_COURSE). Visitors
 // cannot read the courses table before they sign in, so its prices come from config.js.
 // The link remembers the course, so signing in or confirming the email opens it.
+// Both prices are shown to everyone: ₹ for India, US$ for the rest of the world.
+const pricePair = (inr, oldInr, usd, oldUsd) => [[inr, oldInr], [usd, oldUsd]].filter(([p]) => p)
+  .map(([p, o]) => `<b style="color:var(--yel)">${esc(p)}</b>${o ? ` <s>${esc(o)}</s>` : ''}`).join(' or ');
 function featuredCourseHtml() {
   const f = C.FEATURED_COURSE; if (!f || !f.TITLE) return '';
-  const usd = visitorCurrency() === 'USD' && f.PRICE_LABEL_INTL;
-  const price = usd ? f.PRICE_LABEL_INTL : f.PRICE_LABEL, old = usd ? f.REGULAR_PRICE_LABEL_INTL : f.REGULAR_PRICE_LABEL;
-  return `<p class="sub">New course: <a href="#/course/${+f.ID}"><b>${esc(f.TITLE)}</b></a>${price ? ` &middot; ${f.NOTE ? esc(f.NOTE) + ' ' : ''}<b style="color:var(--yel)">${esc(price)}</b>${old ? ` <s>${esc(old)}</s>` : ''}` : ''}</p>`;
+  const prices = pricePair(f.PRICE_LABEL, f.REGULAR_PRICE_LABEL, f.PRICE_LABEL_INTL, f.REGULAR_PRICE_LABEL_INTL);
+  return `<p class="sub">New course: <a href="#/course/${+f.ID}"><b>${esc(f.TITLE)}</b></a>${prices ? ` &middot; ${f.NOTE ? esc(f.NOTE) + ' ' : ''}${prices}` : ''}</p>`;
 }
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Demo: <a href="#/course/1"><b>${esc(C.DEMO_TITLE || 'Business domain understanding before Power BI')}</b></a> &middot; <b style="color:var(--yel)">${esc(visitorCurrency() === 'USD' && C.PRICE_LABEL_INTL ? C.PRICE_LABEL_INTL : C.PRICE_LABEL)}</b></p>` : ''}${featuredCourseHtml()}
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Demo: <a href="#/course/1"><b>${esc(C.DEMO_TITLE || 'Business domain understanding before Power BI')}</b></a> &middot; ${pricePair(C.PRICE_LABEL, '', C.PRICE_LABEL_INTL, '')}</p>` : ''}${featuredCourseHtml()}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
