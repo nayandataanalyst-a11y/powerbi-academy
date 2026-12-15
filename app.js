@@ -55,6 +55,9 @@ async function start() {
   if ($('trainer')) $('trainer').hidden = !!user && !isVerify();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
   // #/join (the showcase's "Start the demo" buttons) opens the sign-up form at the top of the page.
+  // A signed-out visitor who opens #/course/2 gets that course once they sign in, even when
+  // the email confirmation link brings them back without the address.
+  { const m = location.hash.match(/^#\/course\/(\d+)/); if (!user && m) try { localStorage.setItem('course', m[1]); } catch (e) {} }
   if (!user) { profile = null; if (location.hash === '#/join') { scrollTo(0, 0); return authView('up'); } return authView(); }
   if (recovering) return newPasswordView();
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
@@ -171,9 +174,18 @@ function route() {
 
 /* ---------- auth ---------- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+// The sign-in page can announce a second course (config.js FEATURED_COURSE). Visitors
+// cannot read the courses table before they sign in, so its prices come from config.js.
+// The link remembers the course, so signing in or confirming the email opens it.
+function featuredCourseHtml() {
+  const f = C.FEATURED_COURSE; if (!f || !f.TITLE) return '';
+  const usd = visitorCurrency() === 'USD' && f.PRICE_LABEL_INTL;
+  const price = usd ? f.PRICE_LABEL_INTL : f.PRICE_LABEL, old = usd ? f.REGULAR_PRICE_LABEL_INTL : f.REGULAR_PRICE_LABEL;
+  return `<p class="sub">New course: <a href="#/course/${+f.ID}"><b>${esc(f.TITLE)}</b></a>${price ? ` &middot; ${f.NOTE ? esc(f.NOTE) + ' ' : ''}<b style="color:var(--yel)">${esc(price)}</b>${old ? ` <s>${esc(old)}</s>` : ''}` : ''}</p>`;
+}
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(visitorCurrency() === 'USD' && C.PRICE_LABEL_INTL ? C.PRICE_LABEL_INTL : C.PRICE_LABEL)}</b></p>` : ''}
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(visitorCurrency() === 'USD' && C.PRICE_LABEL_INTL ? C.PRICE_LABEL_INTL : C.PRICE_LABEL)}</b></p>` : ''}${featuredCourseHtml()}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
