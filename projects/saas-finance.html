@@ -1,40 +1,39 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Is a fast-growing software company on budget? | Power BI dashboard | Jayvani BI Academy</title>
-<link rel="canonical" href="https://jayvanibiacademy.com/projects/saas-finance.html">
-<link rel="icon" type="image/png" href="../img/icon.png">
-<meta property="og:type" content="article"><meta property="og:site_name" content="Jayvani BI Academy">
-<meta property="og:title" content="Is a fast-growing software company on budget?"><meta property="og:description" content="Is a fast-growing software company on budget? An interactive Power BI style dashboard and case study from Jayvani BI Academy: Budget vs actual across US$, £ and ₹ ledgers, ARR and retention.">
-<meta property="og:url" content="https://jayvanibiacademy.com/projects/saas-finance.html"><meta property="og:image" content="https://jayvanibiacademy.com/projects/img/saas-finance.jpg">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="description" content="Is a fast-growing software company on budget? An interactive Power BI style dashboard and case study from Jayvani BI Academy: Budget vs actual across US$, £ and ₹ ledgers, ARR and retention.">
+<title>Is a fast-growing software company on budget? | Jayvani BI Academy</title>
+<link rel="canonical" href="https://jayvanibiacademy.com/projects/saas-finance.html"><link rel="icon" type="image/png" href="../img/icon.png">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Jayvani BI Academy"><meta property="og:title" content="Is a fast-growing software company on budget?">
+<meta property="og:description" content="Is a fast-growing software company on budget?. Budget vs actual across US$, £ and ₹ ledgers, ARR and retention. Interactive Power BI style dashboard from Jayvani BI Academy."><meta property="og:url" content="https://jayvanibiacademy.com/projects/saas-finance.html">
+<meta property="og:image" content="https://jayvanibiacademy.com/projects/img/saas-finance.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Is a fast-growing software company on budget?. Budget vs actual across US$, £ and ₹ ledgers, ARR and retention. Interactive Power BI style dashboard from Jayvani BI Academy.">
 <style>
-.viz-root{color-scheme:light;--bg:#f2f4f7;--surface-1:#ffffff;--border:#d6dce4;--grid:#e6eaf0;--text-primary:#1b2733;--text-secondary:#5a6676;--series-1:#1f4e79;--prior:#9fb0c3;--navy:#0f2741;--accent:#2a8c86;--good:#1e7a46;--bad:#b42a2a;--sel:#1f4e79}
+.viz-root{color-scheme:light;--bg:#f2f4f7;--surface-1:#ffffff;--border:#d6dce4;--grid:#e6eaf0;--text-primary:#1b2733;--text-secondary:#5a6676;--series-1:#1f4e79;--prior:#9fb0c3;--navy:#0f2741;--accent:#2a8c86;--good:#1e7a46;--bad:#b42a2a;--sel:#1f4e79;--title:#0f2741;--hdr-sub:#b9c6d6;--tag-bg:#1c3a5c;--tag-fg:#cfd9e5;--hdr-acc:#4fb6b0;--on:#fff;--ref:#1b2733;--tip:#0f2741;--hdr-fg:#fff;--rail:#ffffff;--sel-fg:#fff;--link:#1f4e79}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;background:#f2f4f7}
+body{margin:0;font-family:"Segoe UI",Calibri,Arial,sans-serif;background:#f2f4f7}body.t-dark{background:#0d141c}body.t-warm{background:#f7f3ec}body.t-app{background:#f5f5f7}body.t-clinic{background:#eef5f6}body.t-fin{background:#f6f7f5}
+.viz-root{background:var(--bg)}
 .viz-root{max-width:1320px;margin:0 auto;padding:14px;color:var(--text-primary)}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--navy);color:#fff;border-radius:10px;padding:12px 18px;flex-wrap:wrap}
-.top h1{font-size:20px;margin:0}.top h1 span{color:#4fb6b0}
-.top p{margin:2px 0 0;color:#b9c6d6;font-size:13.5px}
-.preview{font-size:11px;font-weight:700;letter-spacing:.04em;background:#1c3a5c;color:#cfd9e5;border-radius:10px;padding:3px 9px;white-space:nowrap}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--navy);color:var(--hdr-fg);border-radius:10px;padding:12px 18px;flex-wrap:wrap}
+.top h1{font-size:20px;margin:0}.top h1 span{color:var(--hdr-acc)}
+.top p{margin:2px 0 0;color:var(--hdr-sub);font-size:13.5px}
+.preview{font-size:11px;font-weight:700;letter-spacing:.04em;background:var(--tag-bg);color:var(--tag-fg);border-radius:10px;padding:3px 9px;white-space:nowrap}
 .slicers{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin:12px 0}
 .sl label{display:block;font-size:11.5px;font-weight:600;color:var(--text-secondary);margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-1)}
-.seg button{border:0;background:none;padding:7px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--text-primary)}
+.seg button{border:0;background:none;color:var(--text-primary);padding:7px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--text-primary)}
 .seg button+button{border-left:1px solid var(--border)}
-.seg button[aria-pressed=true]{background:var(--sel);color:#fff;font-weight:600}
-select{font:inherit;font-size:13.5px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);min-width:150px}
-.reset{margin-left:auto;font:inherit;font-size:13px;background:none;border:0;color:#1f4e79;cursor:pointer;text-decoration:underline}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--sel-fg);font-weight:600}
+select{font:inherit;font-size:13.5px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface-1);color:var(--text-primary);min-width:150px}
+.reset{margin-left:auto;font:inherit;font-size:13px;background:none;border:0;color:var(--link);cursor:pointer;text-decoration:underline}
 .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
 .kpi{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:12px 14px}
 .kpi .l{font-size:12.5px;color:var(--text-secondary);font-weight:600}
-.kpi .v{font-size:26px;font-weight:700;color:#0f2741;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .v{font-size:26px;font-weight:700;color:var(--title);margin:4px 0 2px;font-variant-numeric:tabular-nums}
 .kpi .d{font-size:12.5px;color:var(--text-secondary)}
 .up{color:var(--good);font-weight:700}.dn{color:var(--bad);font-weight:700}
 .row{display:grid;gap:10px;margin-top:10px}
 .r2{grid-template-columns:2fr 1fr}.r3{grid-template-columns:repeat(4,1fr)}
 .panel{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
-.panel h2{font-size:14px;margin:0;font-weight:700;color:#0f2741}
+.panel h2{font-size:14px;margin:0;font-weight:700;color:var(--title)}
 .panel .s{font-size:12px;color:var(--text-secondary);margin:2px 0 6px}
 svg{display:block;width:100%;height:auto;overflow:visible}
 svg text{font-family:inherit;fill:var(--text-secondary);font-size:12px}
@@ -42,11 +41,27 @@ svg .val{fill:var(--text-primary);font-weight:600}
 svg .lab{fill:var(--text-primary)}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--text-secondary);margin:2px 0 0;flex-wrap:wrap}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
-.tip{position:fixed;pointer-events:none;background:#0f2741;color:#fff;font-size:12.5px;padding:7px 10px;border-radius:7px;opacity:0;transition:opacity .1s;z-index:10;line-height:1.45;box-shadow:0 4px 14px #0004}
+.tip{position:fixed;pointer-events:none;background:var(--tip);color:#fff;font-size:12.5px;padding:7px 10px;border-radius:7px;opacity:0;transition:opacity .1s;z-index:10;line-height:1.45;box-shadow:0 4px 14px #0004}
 .hit{fill:transparent;cursor:default}
 .ins{border-top:1px solid var(--border);margin-top:10px;padding-top:8px;font-size:13px;line-height:1.5}.ins h3{font-size:12.5px;margin:0 0 4px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}.ins ul{margin:0;padding-left:18px}
 .foot{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--text-secondary);margin-top:10px;flex-wrap:wrap}
 details{margin-top:8px;font-size:12.5px}details table{border-collapse:collapse;margin-top:6px}details td,details th{padding:3px 10px 3px 0;text-align:right}details td:first-child,details th:first-child{text-align:left}
+
+/* Power Apps-style layout: slicers become a left navigation pane */
+.rail .viz-root{display:grid;grid-template-columns:230px minmax(0,1fr);column-gap:12px;align-items:start}
+.rail .top{grid-column:1/-1;border-radius:0 0 10px 10px}
+.rail .slicers{grid-column:1;grid-row:2/span 6;flex-direction:column;align-items:stretch;gap:16px;background:var(--rail);border:1px solid var(--border);border-radius:10px;padding:14px;margin:12px 0 0;position:sticky;top:10px}
+.rail .kpis,.rail .row,.rail details,.rail .foot{grid-column:2}.rail .kpis{margin-top:12px;grid-template-columns:repeat(3,1fr)}
+.rail .seg{display:flex;flex-direction:column;border:0;background:none;gap:2px}
+.rail .seg button{text-align:left;border:0!important;border-radius:8px;padding:8px 12px}
+.rail .seg button[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--hdr-acc)}
+.rail select{width:100%;min-width:0}.rail .reset{margin:0;text-align:left}
+.rail .r3{grid-template-columns:repeat(2,1fr)}
+.t-app .panel,.t-app .kpi{border:0;box-shadow:0 1.6px 3.6px #0002,0 .3px .9px #0001;border-radius:8px}
+.t-dark .panel,.t-dark .kpi{box-shadow:none}
+.t-fin .kpi .v{font-family:Georgia,"Times New Roman",serif;font-weight:600}.t-fin .panel h2{font-family:Georgia,serif;font-size:15px}
+.t-warm .panel,.t-warm .kpi{border-radius:16px}
+@media (max-width:1000px){.rail .viz-root{display:block}.rail .slicers{flex-direction:row;position:static}.rail .seg{flex-direction:row;flex-wrap:wrap}.rail .kpis{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:1000px){.kpis{grid-template-columns:repeat(3,1fr)}.r2,.r3{grid-template-columns:1fr 1fr}}
 @media (max-width:640px){.kpis{grid-template-columns:repeat(2,1fr)}.r2,.r3{grid-template-columns:1fr}.kpi .v{font-size:22px}}
 </style></head>
@@ -57,9 +72,10 @@ details{margin-top:8px;font-size:12.5px}details table{border-collapse:collapse;m
 .case{max-width:900px;margin:18px auto 30px;padding:0 18px;color:#1b2733;font-family:"Segoe UI",Calibri,Arial,sans-serif;line-height:1.6;font-size:16.5px}
 .case h2{font-size:26px;color:#0f2741;margin:0 0 4px;line-height:1.25}.case .k{color:#2a8c86;font-weight:700;font-size:14px}.case h3{color:#0f2741;font-size:19px;margin:22px 0 6px}
 .case li{margin:5px 0}.case .join{background:#0f2741;color:#fff;border-radius:14px;padding:16px 20px;margin-top:24px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.case .join p{margin:0}.case .join b{color:#f2c811}.case .join a{background:#f2c811;color:#071230;border-radius:20px;padding:9px 20px;font-weight:700;text-decoration:none}</style>
+.case .join p{margin:0}.case .join b{color:#f2c811}.case .join a{background:#f2c811;color:#071230;border-radius:20px;padding:9px 20px;font-weight:700;text-decoration:none}
+body.t-dark .case,body.t-dark .case h2,body.t-dark .case h3{color:#e6edf3}</style>
 <div class="sitebar"><div class="in"><a class="lg" href="/"><img src="../img/icon.png" alt="" width="28" height="28">Jayvani <span>BI</span> Academy</a>
-<nav><a class="back" href="/#projects">← All dashboards</a><a href="hr-attrition.html">Next: People & HR →</a><a class="cta" href="/#/join">Learn to build this · ₹11 / US$5</a></nav></div></div><div class="viz-root">
+<nav><a class="back" href="/#projects">← All projects</a><a href="hr-attrition.html">Next: People &amp; HR →</a><a class="cta" href="/#/join">Learn to build this · ₹11 / US$5</a></nav></div></div><div class="viz-root">
 <div class="top"><div><h1 id="title"></h1><p id="question"></p></div><span class="preview">DESIGN PREVIEW · SYNTHETIC DATA</span></div>
 <div class="slicers" id="slicers"></div>
 <div class="kpis" id="kpis"></div>
@@ -129,8 +145,10 @@ const C={
 };
 // churn chart: only the Churn movement
 {const ch=C.charts[3];ch.metric=t=>t.amount;ch.cube='mvc';}
+C.theme={cls:'t-fin',vars:'--bg:#f6f7f5;--surface-1:#fff;--border:#dfe5e1;--grid:#e9eeeb;--text-primary:#1d2b26;--text-secondary:#5b6b64;--series-1:#14735a;--prior:#a3b5ad;--navy:#14352c;--accent:#b7791f;--good:#14735a;--bad:#b42a2a;--sel:#14735a;--title:#14352c;--hdr-sub:#c5d9d0;--tag-bg:#1e4a3d;--tag-fg:#c5e8d8;--hdr-acc:#a7e3c9;--tip:#14352c;--link:#14735a'};
 
 const $=id=>document.getElementById(id);
+if(C.theme){document.body.className=C.theme.cls||'';if(C.theme.vars)document.querySelector('.viz-root').style.cssText+=C.theme.vars;}
 const st={year:C.years?C.years[C.years.length-1]:null,cur:C.currency?C.currency[0].code:null};
 C.slicers.forEach(s=>st[s.key]='All');
 $('title').innerHTML=C.title;$('question').textContent=C.question;$('foot').textContent=C.foot;
@@ -167,12 +185,12 @@ function head(el,ch,extra=''){return `<h2>${ch.title}</h2><p class="s">${typeof 
 function hbar(el,ch,items){const W=Math.max(el.clientWidth,200),rh=26,L=ch.left||100,R=ch.inside?16:(ch.right||58),H=items.length*rh+(ch.ref!=null?16:4);
  const max=ch.max||Math.max(...items.map(i=>i.v),1e-9)*1.0;const x=v=>L+(W-L-R)*Math.max(Math.min(v,max),0)/max;
  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ch.title}">`;
- if(ch.ref!=null){const rx=x(ch.ref);s+=`<line x1="${rx}" x2="${rx}" y1="0" y2="${H-14}" stroke="#1b2733" stroke-dasharray="3 3"/><text x="${Math.min(rx,W-40)}" y="${H-1}" text-anchor="middle">${ch.refLab}</text>`}
+ if(ch.ref!=null){const rx=x(ch.ref);s+=`<line x1="${rx}" x2="${rx}" y1="0" y2="${H-14}" stroke="var(--ref)" stroke-dasharray="3 3"/><text x="${Math.min(rx,W-40)}" y="${H-1}" text-anchor="middle">${ch.refLab}</text>`}
  items.forEach((it,i)=>{const y=i*rh+5,w=Math.max(x(it.v)-L,1),bh=rh-10,r=Math.min(4,w/2);
   s+=`<text class="lab" x="${L-6}" y="${y+bh/2+4}" text-anchor="end">${it.k}</text>`;
   s+=`<path d="M${L},${y} h${w-r} a${r},${r} 0 0 1 ${r},${r} v${bh-2*r} a${r},${r} 0 0 1 -${r},${r} h-${w-r}z" fill="${it.color||'var(--series-1)'}"/>`;
   const lab=it.lab;
-  if(ch.inside&&w>60)s+=`<text x="${L+w-6}" y="${y+bh/2+4}" text-anchor="end" style="fill:#fff;font-weight:700">${lab}</text>`;
+  if(ch.inside&&w>60)s+=`<text x="${L+w-6}" y="${y+bh/2+4}" text-anchor="end" style="fill:var(--on);font-weight:700">${lab}</text>`;
   else s+=`<text class="val" x="${L+w+5}" y="${y+bh/2+4}" ${it.cls?`style="fill:${it.cls=='up'?'var(--good)':'var(--bad)'};font-weight:700"`:''}>${lab}</text>`;
   s+=`<rect class="hit" x="0" y="${y-4}" width="${W}" height="${rh}" data-i="${i}"/>`});
  el.querySelector('.plot').innerHTML=s+'</svg>';
@@ -187,7 +205,7 @@ function cols(el,ch,items){const W=Math.max(el.clientWidth,200),H=ch.h||170,L=40
   s+=`<rect class="hit" x="${x0-1}" y="${T}" width="${bw}" height="${H-T-B}" data-i="${i}"/>`});
  el.querySelector('.plot').innerHTML=s+'</svg>';
  el.querySelectorAll('.hit').forEach(h=>{h.onmousemove=e=>showTip(e,items[+h.dataset.i].tip);h.onmouseleave=hideTip})}
-function line(el,ch,a,p,names){const W=Math.max(el.clientWidth,300),H=ch.h||210,L=56,R=14,T=14,B=26,n=C.months.length;
+function line(el,ch,a,p,names){const W=Math.max(el.clientWidth,300),H=ch.h||(document.body.classList.contains('rail')&&innerWidth>1000?280:210),L=56,R=14,T=14,B=26,n=C.months.length;
  const vals=[...a,...(p||[])].filter(v=>v!=null);let lo=ch.min!=null?ch.min:0;let max=ch.maxv||niceMax(Math.max(...vals,ch.ref||0)*1.06);if(ch.fmt=='int'&&!ch.maxv)max=Math.ceil(max/4)*4;
  const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(H-T-B)*(1-(v-lo)/(max-lo));
  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${ch.title}">`;
@@ -199,7 +217,7 @@ function line(el,ch,a,p,names){const W=Math.max(el.clientWidth,300),H=ch.h||210,
  s+=`<path d="${path(a)}" fill="none" stroke="var(--series-1)" stroke-width="2.5"/>`;
  a.forEach((v,i)=>v!=null&&(s+=`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="var(--series-1)" stroke="#fff" stroke-width="2"/>`));
  const av=a.filter(v=>v!=null);if(av.length){const ext=ch.markMin?Math.min(...av):Math.max(...av),pk=a.indexOf(ext);s+=`<text class="val" x="${x(pk)}" y="${y(ext)+(ch.markMin?18:-10)}" text-anchor="${pk==0?'start':pk==n-1?'end':'middle'}">${fmt(ch.fmt,ext,1)}</text>`}
- s+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="#1b2733" opacity="0"/><rect class="hit lh" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}"/></svg>`;
+ s+=`<line class="xh" y1="${T}" y2="${H-B}" stroke="var(--ref)" opacity="0"/><rect class="hit lh" x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}"/></svg>`;
  el.querySelector('.plot').innerHTML=s;
  const svg=el.querySelector('svg'),xh=svg.querySelector('.xh'),lh=svg.querySelector('.lh');
  lh.onmousemove=e=>{const r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,i=Math.max(0,Math.min(n-1,Math.round((px-L)/(W-L-R)*(n-1))));
