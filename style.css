@@ -178,3 +178,17 @@ mark.todo{background:var(--yel);color:var(--navy);padding:0 4px;border-radius:4p
 .tr-links{font-size:14.5px}
 .tr-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}.tr-cta span{font-size:13.5px;line-height:1.45}
 @media (max-width:760px){.trainer-sec{grid-template-columns:minmax(0,1fr);gap:28px}.tr-photo{max-width:280px;margin:0 auto}.trainer-sec h2{font-size:28px}.tr-line{font-size:19px}}
+
+/* Sign-in page price card */
+.offers{border:1px solid var(--edge);border-radius:14px;margin:14px 0 18px;overflow:hidden;font-size:14px}
+.offers-head,.offer{display:grid;grid-template-columns:1fr 92px 108px;gap:8px;align-items:center;padding:9px 12px}
+.offers-head{background:#14307a;color:var(--grey);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.offers-head span:not(:first-child),.offer-price{text-align:right}
+.offer+.offer{border-top:1px solid #1e3a85}
+.offer-name a{color:#fff;hyphens:manual;font-weight:700;text-decoration:none;line-height:1.3}.offer-name a:hover{text-decoration:underline}
+.offer-name small{display:block;color:var(--grey);font-size:12px;margin-top:2px}
+.offer-tag{display:table;font-size:11px;font-weight:800;text-transform:uppercase;border-radius:8px;padding:1px 7px;margin-bottom:4px;background:#1b3270;color:var(--cyan);}
+.offer-tag.new{background:var(--yel);color:var(--navy)}
+.offer-price b{color:var(--yel);font-size:16px}.offer-price s{display:block;color:var(--grey);font-size:12px}
+@media (max-width:400px){.offers-head{display:none}.offer{grid-template-columns:1fr 1fr}.offer-name{grid-column:1/-1}
+.offer-price{text-align:left}.offer-price::before{content:attr(data-l);display:block;color:var(--grey);font-size:11px;text-transform:uppercase}}

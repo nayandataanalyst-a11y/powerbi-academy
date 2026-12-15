@@ -111,7 +111,7 @@ const logo = () => `<a class="logo" href="#/home" aria-label="Jayvani BI Academy
 const SITE_NAME = () => (COURSE && COURSE.title) || C.SESSION_NAME || C.COURSE_NAME;
 const cf = k => COURSE ? (COURSE[k] ?? '') : '';
 function trainerBadge() {
-  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Your trainer &middot; Power BI Developer</small></div></div>`;
+  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Power Platform Solution Architect &amp; Trainer<br>Your trainer</small></div></div>`;
 }
 function trainerLinks(cls = 'btn sec') {
   return [C.LINKEDIN_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">Connect on LinkedIn</a>`,
@@ -177,17 +177,27 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 // The sign-in page can announce a second course (config.js FEATURED_COURSE). Visitors
 // cannot read the courses table before they sign in, so its prices come from config.js.
 // The link remembers the course, so signing in or confirming the email opens it.
-// Both prices are shown to everyone: ₹ for India, US$ for the rest of the world.
-const pricePair = (inr, oldInr, usd, oldUsd) => [[inr, oldInr], [usd, oldUsd]].filter(([p]) => p)
-  .map(([p, o]) => `<b style="color:var(--yel)">${esc(p)}</b>${o ? ` <s>${esc(o)}</s>` : ''}`).join(' or ');
-function featuredCourseHtml() {
-  const f = C.FEATURED_COURSE; if (!f || !f.TITLE) return '';
-  const prices = pricePair(f.PRICE_LABEL, f.REGULAR_PRICE_LABEL, f.PRICE_LABEL_INTL, f.REGULAR_PRICE_LABEL_INTL);
-  return `<p class="sub">New course: <a href="#/course/${+f.ID}"><b>${esc(f.TITLE)}</b></a>${prices ? ` &middot; ${f.NOTE ? esc(f.NOTE) + ' ' : ''}${prices}` : ''}</p>`;
+// Sign-in page price card: one row per course, India and outside-India prices side by side.
+// Visitors cannot read the courses table before they sign in, so names and prices come from
+// config.js (the demo course, plus FEATURED_COURSE). Course links remember the course, so
+// signing in or confirming the email opens it.
+function offersHtml() {
+  const f = C.FEATURED_COURSE;
+  const rows = [
+    C.PRICE_LABEL && { tag: 'Demo', id: 1, title: C.DEMO_TITLE || 'Business domain understanding before Power BI',
+      inr: C.PRICE_LABEL, usd: C.PRICE_LABEL_INTL },
+    f && f.TITLE && { tag: 'New', id: f.ID, title: f.TITLE, note: f.NOTE, inr: f.PRICE_LABEL, oldInr: f.REGULAR_PRICE_LABEL,
+      usd: f.PRICE_LABEL_INTL, oldUsd: f.REGULAR_PRICE_LABEL_INTL }].filter(Boolean);
+  if (!rows.length) return '';
+  const price = (p, o) => p ? `<b>${esc(p)}</b>${o ? ` <s>${esc(o)}</s>` : ''}` : '-';
+  return `<div class="offers"><div class="offers-head"><span></span><span>India</span><span>Outside India</span></div>${rows.map(r => `
+    <div class="offer"><div class="offer-name"><span class="offer-tag${r.tag === 'New' ? ' new' : ''}">${r.tag}</span>
+      <a href="#/course/${+r.id}">${esc(r.title)}</a>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>
+      <div class="offer-price" data-l="India">${price(r.inr, r.oldInr)}</div><div class="offer-price" data-l="Outside India">${price(r.usd, r.oldUsd)}</div></div>`).join('')}</div>`;
 }
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Demo: <a href="#/course/1"><b>${esc(C.DEMO_TITLE || 'Business domain understanding before Power BI')}</b></a> &middot; ${pricePair(C.PRICE_LABEL, '', C.PRICE_LABEL_INTL, '')}</p>` : ''}${featuredCourseHtml()}
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${offersHtml()}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
