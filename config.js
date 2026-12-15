@@ -37,6 +37,8 @@ window.CONFIG = {
   // Shown on the sign-in page to visitors outside India. Keep it in step with the demo
   // course's "International price in US$" (Editor > All courses > Settings).
   PRICE_LABEL_INTL: "US$5",
+  // The demo line on the sign-in page reads "Demo: <this title> · <price>".
+  DEMO_TITLE: "Business domain understanding before Power BI",
   // Optional: a second course announced on the sign-in page under the demo price.
   // Keep the prices in step with that course's settings (Editor > All courses > Settings).
   // Set to null to hide it.
