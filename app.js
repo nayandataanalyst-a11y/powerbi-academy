@@ -52,6 +52,7 @@ async function start() {
   // The public About section in index.html is for visitors and search engines; hide it once signed in.
   if ($('about')) $('about').hidden = !!user && !isVerify();
   if ($('projects')) $('projects').hidden = !!user && !isVerify();
+  if ($('trainer')) $('trainer').hidden = !!user && !isVerify();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
   // #/join (the showcase's "Start the demo" buttons) opens the sign-up form at the top of the page.
   if (!user) { profile = null; if (location.hash === '#/join') { scrollTo(0, 0); return authView('up'); } return authView(); }
