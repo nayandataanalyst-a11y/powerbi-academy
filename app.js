@@ -111,7 +111,7 @@ const logo = () => `<a class="logo" href="#/home" aria-label="Jayvani BI Academy
 const SITE_NAME = () => (COURSE && COURSE.title) || C.SESSION_NAME || C.COURSE_NAME;
 const cf = k => COURSE ? (COURSE[k] ?? '') : '';
 function trainerBadge() {
-  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Your trainer &middot; Power BI Developer</small></div></div>`;
+  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Power Platform Solution Architect &amp; Trainer<br>Your trainer</small></div></div>`;
 }
 function trainerLinks(cls = 'btn sec') {
   return [C.LINKEDIN_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">Connect on LinkedIn</a>`,
