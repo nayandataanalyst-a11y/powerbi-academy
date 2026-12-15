@@ -185,7 +185,7 @@ function featuredCourseHtml() {
 }
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Promotional price <b style="color:var(--yel)">${esc(visitorCurrency() === 'USD' && C.PRICE_LABEL_INTL ? C.PRICE_LABEL_INTL : C.PRICE_LABEL)}</b></p>` : ''}${featuredCourseHtml()}
+  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${C.PRICE_LABEL ? `<p class="sub">Business-first demo <b style="color:var(--yel)">${esc(visitorCurrency() === 'USD' && C.PRICE_LABEL_INTL ? C.PRICE_LABEL_INTL : C.PRICE_LABEL)}</b></p>` : ''}${featuredCourseHtml()}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
