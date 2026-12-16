@@ -244,7 +244,9 @@ const SEGMENT_NAMES = { student: 'College students', graduate: 'Graduates & job 
 async function acquisitionCard(days) {
   if (!location.hash.startsWith('#/trainer')) return;
   if (days === undefined) { try { days = +(sessionStorage.getItem('acqDays') || 30); } catch (e) { days = 30; } }
-  const r = await sb.rpc('acquisition_summary', { p_days: days });
+  const since = days ? new Date(Date.now() - days * 864e5).toISOString() : '2000-01-01';
+  const [r, ld] = await Promise.all([sb.rpc('acquisition_summary', { p_days: days }),
+    sb.from('leads').select('created_at,first_name,email,segment,country,utm_source,utm_campaign,utm_content,emailed').gte('created_at', since).order('created_at', { ascending: false }).limit(2000)]);
   const main = $('app').querySelector('main');
   if (r.error || !main || !location.hash.startsWith('#/trainer')) return;
   const rows = r.data || [], courses = (COURSES.length ? COURSES : [{ id: 1, title: C.SESSION_NAME || 'Course' }]);
@@ -260,7 +262,25 @@ async function acquisitionCard(days) {
   const html = `<div class="card scroll" id="acqcard"><h2>Where students come from</h2>
   <p class="sub" style="margin-bottom:10px">New accounts by the "I am a" answer at sign-up and the link they first arrived from (utm_source and utm_campaign tags, or the referring site). Paid counts and revenue are for those same students.
   <select id="acqdays" class="mini-select">${opt(7, 'Last 7 days')}${opt(30, 'Last 30 days')}${opt(90, 'Last 90 days')}${opt(0, 'All time')}</select></p>
-  ${rows.length ? `<table>${head}${summary}${detail}</table>` : '<p class="sub" style="margin:0">No sign-ups in this period yet.</p>'}</div>`;
+  ${rows.length ? `<table>${head}${summary}${detail}</table>` : '<p class="sub" style="margin:0">No sign-ups in this period yet.</p>'}
+  ${leadsHtml(ld.error ? null : (ld.data || []))}</div>`;
   if ($('acqcard')) $('acqcard').outerHTML = html; else main.insertAdjacentHTML('beforeend', html);
+  if ($('leadcsv')) $('leadcsv').onclick = () => {
+    const cols = ['created_at', 'first_name', 'email', 'segment', 'country', 'utm_source', 'utm_campaign', 'utm_content', 'emailed'];
+    const q = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+    const csv = [cols.join(',')].concat((ld.data || []).map(x => cols.map(c => q(x[c])).join(','))).join('\r\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+    a.download = 'leads-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); URL.revokeObjectURL(a.href);
+  };
   $('acqdays').onchange = e => { const d = +e.target.value; try { sessionStorage.setItem('acqDays', String(d)); } catch (x) {} acquisitionCard(d); };
+}
+
+// Leads from the free-guide forms on /students, /freshers and /professionals (needs 20261224000000_leads.sql).
+function leadsHtml(list) {
+  if (list === null) return '';
+  const by = {}; list.forEach(x => { const k = x.segment; const t = by[k] || (by[k] = { n: 0, c: {} }); t.n++; t.c[x.country || '-'] = (t.c[x.country || '-'] || 0) + 1; });
+  const rows = Object.entries(by).map(([k, t]) => `<tr><td>${esc(SEGMENT_NAMES[k] || k)}</td><td>${t.n}</td><td>${Object.entries(t.c).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => esc(c) + ' ' + n).join(' · ')}</td></tr>`).join('');
+  return `<h2 style="margin-top:20px">Free-guide leads</h2>
+  <p class="sub" style="margin-bottom:10px">People who asked for a free guide on the segment pages (<a href="students/" target="_blank">students</a>, <a href="freshers/" target="_blank">freshers</a>, <a href="professionals/" target="_blank">professionals</a>). They get the guide by email and are added to your Brevo contacts. Same period as above.</p>
+  ${list.length ? `<table><tr><th>Segment</th><th>Leads</th><th>Top countries</th></tr>${rows}</table><p style="margin:10px 0 0"><button class="sec mini" id="leadcsv">Download leads (CSV)</button></p>` : '<p class="sub" style="margin:0">No guide requests in this period yet.</p>'}`;
 }
