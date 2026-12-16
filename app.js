@@ -167,7 +167,7 @@ function route() {
   if (page === 'certificate') return certView();
   if (page === 'slides') return slidesView(+arg || 1);
   if (page === 'notifications') return notificationsView();
-  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs).then(emailSettingsCard).then(growthTrainerCard);
+  if (page === 'trainer' && profile.role === 'trainer' && viewAs !== 'student') return trainerView().then(trainerSubs).then(emailSettingsCard).then(growthTrainerCard).then(acquisitionCard);
   if (page === 'editor' && profile.role === 'trainer' && viewAs !== 'student') return editorRoute(arg, h.split('/')[2]);
   return homeView();
 }
@@ -195,10 +195,16 @@ function offersHtml() {
       <a href="#/course/${+r.id}">${esc(r.title)}</a>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>
       <div class="offer-price" data-l="India">${price(r.inr, r.oldInr)}</div><div class="offer-price" data-l="Outside India">${price(r.usd, r.oldUsd)}</div></div>`).join('')}</div>`;
 }
+// "I am a" choice on the sign-up form: tells the trainer which audience each student comes from.
+function segmentField() {
+  const seg = storedSegment(), o = (v, t) => `<option value="${v}"${seg === v ? ' selected' : ''}>${t}</option>`;
+  return `<label for="sg">I am a</label><select id="sg" required class="mini-select" style="width:100%;padding:12px 14px;font-size:16px;margin:6px 0 12px">
+  <option value="">Choose one</option>${o('student', 'College student')}${o('graduate', 'Recent graduate or job seeker')}${o('professional', 'Working professional')}</select>`;
+}
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
   $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${offersHtml()}
-  <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">':''}
+  <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">' + segmentField():''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
   ${reset?'':`<label>Password (min 8 characters)</label><input id="pw" type="password" minlength="${up?8:6}" required autocomplete="${up?'new-password':'current-password'}">`}
@@ -216,6 +222,7 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
     er.className = 'err';
     if (!EMAIL_RE.test(email)) { er.textContent = 'Please enter a valid email address.'; return; }
     if (up && email !== $('em2').value.trim().toLowerCase()) { er.textContent = 'The two email addresses do not match.'; return; }
+    if (up && !$('sg').value) { er.textContent = 'Please choose what describes you best.'; return; }
     er.textContent = 'Please wait...';
     if (reset) {
       const r = await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect });
@@ -225,7 +232,7 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
     }
     const password = $('pw').value;
     let r;
-    if (up) r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: authRedirect, data: { full_name: $('nm').value.trim() } } });
+    if (up) r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: authRedirect, data: { full_name: $('nm').value.trim(), segment: $('sg').value, ...signupSource() } } });
     else r = await sb.auth.signInWithPassword({ email, password });
     if (r.error) {
       er.textContent = /not confirmed/i.test(r.error.message) ? 'Please confirm your email first. Click the link we sent you.' : r.error.message;
@@ -559,7 +566,7 @@ async function quizFinish() {
 
 /* ---------- trainer ---------- */
 let batchFilter = '';
-const reloadTrainer = () => trainerView().then(trainerSubs).then(emailSettingsCard).then(growthTrainerCard);
+const reloadTrainer = () => trainerView().then(trainerSubs).then(emailSettingsCard).then(growthTrainerCard).then(acquisitionCard);
 async function trainerView() {
   shell('trainer', '<p class="sub">Loading students...</p>');
   const slidesTotal = hasCourses ? (COURSE.slide_count || 0) : 0;

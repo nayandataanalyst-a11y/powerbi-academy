@@ -9,6 +9,33 @@
     if (r && /^[A-Za-z0-9_-]{3,30}$/.test(r)) localStorage.setItem('refcode', r.toUpperCase());
   } catch (e) {}
 })();
+/* ---------- first visit: where the student came from (saved with their account at sign-up) ---------- */
+// Keeps the first visit that had campaign tags, or else the very first visit. ?seg=student|graduate|professional
+// (used by the segment landing pages) pre-selects the "I am a" choice on the sign-up form.
+(function captureFirstTouch() {
+  try {
+    const q = new URLSearchParams(location.search), clean = v => (v || '').trim().slice(0, 100);
+    const tags = {};
+    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].forEach(k => { const v = clean(q.get(k)); if (v) tags[k] = v; });
+    const seg = (q.get('seg') || '').toLowerCase();
+    if (['student', 'graduate', 'professional'].includes(seg)) localStorage.setItem('segment', seg);
+    const old = JSON.parse(localStorage.getItem('firsttouch') || 'null');
+    if (old && (old.utm_source || !tags.utm_source)) return;
+    let ref = ''; try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    if (ref === location.hostname) ref = '';
+    localStorage.setItem('firsttouch', JSON.stringify({ ...tags, referrer: ref, landing: clean(location.pathname + (location.hash || '')) }));
+  } catch (e) {}
+})();
+// What goes into the sign-up metadata: the first visit plus the browser's time zone.
+function signupSource() {
+  let t = {}; try { t = JSON.parse(localStorage.getItem('firsttouch') || '{}') || {}; } catch (e) {}
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  const out = { timezone: tz };
+  ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'referrer', 'landing'].forEach(k => { if (t[k]) out[k] = String(t[k]).slice(0, 100); });
+  return out;
+}
+const storedSegment = () => { try { return localStorage.getItem('segment') || ''; } catch (e) { return ''; } };
+
 const storedRef = () => { try { return localStorage.getItem('refcode') || ''; } catch (e) { return ''; } };
 const clearRef = () => { try { localStorage.removeItem('refcode'); } catch (e) {} };
 
@@ -124,12 +151,12 @@ async function growthTrainerCard() {
   if (cp.error || !main || !location.hash.startsWith('#/trainer') || $('growthcard')) return;
   const uses = c => ((us.data || []).find(x => x.code === c) || {}).uses || 0;
   const cname = id => id ? esc((COURSES.find(c => c.id === id) || {}).title || 'Course ' + id) : 'All courses';
-  const off = c => c.percent_off ? `${c.percent_off}%` : [c.inr_off && money(c.inr_off, 'INR'), c.usd_off && money(c.usd_off, 'USD')].filter(Boolean).join(' / ');
+  const off = c => (c.percent_off ? `${c.percent_off}%` : [!c.usd_only && c.inr_off && money(c.inr_off, 'INR'), c.usd_off && money(c.usd_off, 'USD')].filter(Boolean).join(' / '));
   const who = id => { const x = (pr.data || []).find(y => y.id === id); return x ? esc(x.full_name || x.email) + (x.full_name ? `<br><small class="sub">${esc(x.email)}</small>` : '') : '-'; };
   const s = st.data || { active: true, friend_percent_off: 10, reward_percent: 20 };
   const coupons = (cp.data || []).map(c => {
     const expired = c.expires_at && new Date(c.expires_at) < new Date();
-    return `<tr><td><b>${esc(c.code)}</b>${c.note ? `<br><small class="sub">${esc(c.note)}</small>` : ''}</td><td>${esc(off(c))} off</td><td>${cname(c.course_id)}</td>
+    return `<tr><td><b>${esc(c.code)}</b>${c.note ? `<br><small class="sub">${esc(c.note)}</small>` : ''}</td><td>${esc(off(c))} off${c.usd_only ? '<br><small class="sub">US$ prices only</small>' : ''}</td><td>${cname(c.course_id)}</td>
     <td>${uses(c.code)}${c.max_uses ? ' / ' + c.max_uses : ''}</td><td>${c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '-'}</td>
     <td>${!c.active ? '<span class="tag">Off</span>' : expired ? '<span class="tag warn">Expired</span>' : '<span class="tag done">On</span>'}</td>
     <td style="white-space:nowrap"><a href="#" class="ctog" data-c="${esc(c.code)}">${c.active ? 'Turn off' : 'Turn on'}</a>${uses(c.code) ? '' : ` &middot; <a href="#" class="cdel" data-c="${esc(c.code)}">Delete</a>`}</td></tr>`;
@@ -210,4 +237,30 @@ async function growthTrainerCard() {
     reloadTrainer();
   });
   setReward('.rpay', 'paid'); setReward('.rcan', 'cancelled');
+}
+
+/* ---------- trainer: where students come from (needs 20261223000000_acquisition_tracking.sql) ---------- */
+const SEGMENT_NAMES = { student: 'College students', graduate: 'Graduates & job seekers', professional: 'Working professionals', unknown: 'Not asked (older accounts)' };
+async function acquisitionCard(days) {
+  if (!location.hash.startsWith('#/trainer')) return;
+  if (days === undefined) { try { days = +(sessionStorage.getItem('acqDays') || 30); } catch (e) { days = 30; } }
+  const r = await sb.rpc('acquisition_summary', { p_days: days });
+  const main = $('app').querySelector('main');
+  if (r.error || !main || !location.hash.startsWith('#/trainer')) return;
+  const rows = r.data || [], courses = (COURSES.length ? COURSES : [{ id: 1, title: C.SESSION_NAME || 'Course' }]);
+  const cell = (p, id) => { const x = (p || {})[String(id)]; return x ? x.students : 0; };
+  const rev = p => { let inr = 0, usd = 0; Object.values(p || {}).forEach(x => { inr += x.inr || 0; usd += x.usd || 0; }); return [inr && money(inr, 'INR'), usd && money(usd, 'USD')].filter(Boolean).join(' + ') || '-'; };
+  const tot = {}; rows.forEach(x => { const t = tot[x.segment] || (tot[x.segment] = { signups: 0, paid: {} });
+    t.signups += x.signups; Object.entries(x.paid || {}).forEach(([k, v]) => { const q = t.paid[k] || (t.paid[k] = { students: 0, inr: 0, usd: 0 }); q.students += v.students; q.inr += v.inr; q.usd += v.usd; }); });
+  const head = `<tr><th>Segment</th><th>Source</th><th>Campaign</th><th>Sign-ups</th>${courses.map(c => `<th>Paid: ${esc(c.title)}</th>`).join('')}<th>Revenue</th></tr>`;
+  const line = (seg, src, camp, n, p, b) => `<tr${b ? ' style="font-weight:700"' : ''}><td>${esc(SEGMENT_NAMES[seg] || seg)}</td><td>${esc(src)}</td><td>${esc(camp)}</td><td>${n}</td>${courses.map(c => `<td>${cell(p, c.id)}</td>`).join('')}<td>${esc(rev(p))}</td></tr>`;
+  const summary = Object.entries(tot).map(([seg, t]) => line(seg, 'All', 'All', t.signups, t.paid, true)).join('');
+  const detail = rows.map(x => line(x.segment, x.source, x.campaign, x.signups, x.paid, false)).join('');
+  const opt = (v, t) => `<option value="${v}"${days === v ? ' selected' : ''}>${t}</option>`;
+  const html = `<div class="card scroll" id="acqcard"><h2>Where students come from</h2>
+  <p class="sub" style="margin-bottom:10px">New accounts by the "I am a" answer at sign-up and the link they first arrived from (utm_source and utm_campaign tags, or the referring site). Paid counts and revenue are for those same students.
+  <select id="acqdays" class="mini-select">${opt(7, 'Last 7 days')}${opt(30, 'Last 30 days')}${opt(90, 'Last 90 days')}${opt(0, 'All time')}</select></p>
+  ${rows.length ? `<table>${head}${summary}${detail}</table>` : '<p class="sub" style="margin:0">No sign-ups in this period yet.</p>'}</div>`;
+  if ($('acqcard')) $('acqcard').outerHTML = html; else main.insertAdjacentHTML('beforeend', html);
+  $('acqdays').onchange = e => { const d = +e.target.value; try { sessionStorage.setItem('acqDays', String(d)); } catch (x) {} acquisitionCard(d); };
 }
