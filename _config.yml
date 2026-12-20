@@ -1,0 +1,6 @@
+# GitHub Pages: keep database scripts, tooling and notes off the public website.
+exclude:
+  - supabase
+  - scripts
+  - PAYMENTS.md
+  - .github
