@@ -189,6 +189,10 @@ mark.todo{background:var(--yel);color:var(--navy);padding:0 4px;border-radius:4p
 .offer-name small{display:block;color:var(--grey);font-size:12px;margin-top:2px}
 .offer-tag{display:table;font-size:11px;font-weight:800;text-transform:uppercase;border-radius:8px;padding:1px 7px;margin-bottom:4px;background:#1b3270;color:var(--cyan);}
 .offer-tag.new{background:var(--yel);color:var(--navy)}
-.offer-price b{color:var(--yel);font-size:16px}.offer-price s{display:block;color:var(--grey);font-size:12px}
+.offer-price b{color:var(--yel);font-size:16px}.offer-price .later{display:block;color:var(--grey);font-size:12px}
 @media (max-width:400px){.offers-head{display:none}.offer{grid-template-columns:1fr 1fr}.offer-name{grid-column:1/-1}
 .offer-price{text-align:left}.offer-price::before{content:attr(data-l);display:block;color:var(--grey);font-size:11px;text-transform:uppercase}}
+
+/* Price after an offer ends ("later ₹2,999"): honest, never a crossed-out "was" price. */
+.later{color:var(--grey);font-size:13px;font-weight:400}
+.release{margin:6px 0 10px}.release td:last-child{white-space:nowrap}.release .now{color:var(--yel);font-weight:700}
