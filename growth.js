@@ -267,7 +267,8 @@ async function acquisitionCard(days) {
   if ($('acqcard')) $('acqcard').outerHTML = html; else main.insertAdjacentHTML('beforeend', html);
   if ($('leadcsv')) $('leadcsv').onclick = () => {
     const cols = ['created_at', 'first_name', 'email', 'segment', 'country', 'utm_source', 'utm_campaign', 'utm_content', 'emailed'];
-    const q = v => '"' + String(v === null || v === undefined ? '' : v).replace(/"/g, '""') + '"';
+    // A leading = + - @ would run as a formula in Excel or Sheets, so such cells start with '.
+    const q = v => { let t = String(v === null || v === undefined ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
     const csv = [cols.join(',')].concat((ld.data || []).map(x => cols.map(c => q(x[c])).join(','))).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
     a.download = 'leads-' + new Date().toISOString().slice(0, 10) + '.csv'; a.click(); URL.revokeObjectURL(a.href);
