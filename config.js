@@ -16,8 +16,9 @@ window.CONFIG = {
   // Shown on the enrol page only. The amount actually charged is set on the server
   // (COURSE_PRICE_PAISE secret in Supabase), so keep the two in step.
   PRICE_LABEL: "₹11",
-  // Optional: the regular price, shown crossed out next to the promotional price. "" hides it.
-  REGULAR_PRICE_LABEL: "₹1,499",
+  // Optional: the price after the offer ends, shown as "later ₹X". Only use a price you will
+  // really charge later; never a "was" price nobody paid. "" hides it.
+  REGULAR_PRICE_LABEL: "",
   OFFER_NOTE: "Promotional demo session price",
   // Razorpay (live): UPI, cards, netbanking and wallets in India, plus international cards.
   // Visitors outside India pay the course's US$ price in USD when it has one. Set to false to hide the button.
@@ -46,6 +47,7 @@ window.CONFIG = {
     ID: 2,
     TITLE: "Power BI PL-300: Business-First",
     NOTE: "Founding batch price",
+    // REGULAR_* = the price after the founding batch, shown as "later ₹2,999".
     PRICE_LABEL: "₹1,999", REGULAR_PRICE_LABEL: "₹2,999",
     PRICE_LABEL_INTL: "US$49", REGULAR_PRICE_LABEL_INTL: "US$79"
   }

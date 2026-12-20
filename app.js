@@ -148,7 +148,7 @@ const inUsd = (c = COURSE) => !!c && usdOk(c.price_usd) && visitorCurrency() ===
 function priceTag(usd = inUsd()) {
   const now = usd ? usdLabel(cf('price_usd')) : cf('price_label');
   const old = usd ? (usdOk(cf('regular_price_usd')) ? usdLabel(cf('regular_price_usd')) : '') : cf('regular_price_label');
-  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(now)}</b>${old ? ` <s class="sub" style="font-size:16px">${esc(old)}</s>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
+  return `<p style="font-size:22px;margin:0 0 4px"><b>${esc(now)}</b>${old ? ` <span class="later" style="font-size:15px">later ${esc(old)}</span>` : ''}${cf('offer_note') ? ` <span class="tag" style="background:var(--yel);color:var(--navy)">${esc(cf('offer_note'))}</span>` : ''}</p>`;
 }
 // "Pay in ₹ / US$" switch, shown only when the course has a US$ price.
 function currencySwitch(show = usdOk(cf('price_usd'))) {
@@ -189,7 +189,7 @@ function offersHtml() {
     f && f.TITLE && { tag: 'New', id: f.ID, title: f.TITLE, note: f.NOTE, inr: f.PRICE_LABEL, oldInr: f.REGULAR_PRICE_LABEL,
       usd: f.PRICE_LABEL_INTL, oldUsd: f.REGULAR_PRICE_LABEL_INTL }].filter(Boolean);
   if (!rows.length) return '';
-  const price = (p, o) => p ? `<b>${esc(p)}</b>${o ? ` <s>${esc(o)}</s>` : ''}` : '-';
+  const price = (p, o) => p ? `<b>${esc(p)}</b>${o ? ` <span class="later">later ${esc(o)}</span>` : ''}` : '-';
   return `<div class="offers"><div class="offers-head"><span></span><span>India</span><span>Outside India</span></div>${rows.map(r => `
     <div class="offer"><div class="offer-name"><span class="offer-tag${r.tag === 'New' ? ' new' : ''}">${r.tag}</span>
       <a href="#/course/${+r.id}">${esc(r.title)}</a>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>
@@ -664,9 +664,9 @@ async function coursesView() {
   const list = visibleCourses(), isT = profile.role === 'trainer';
   // Show the price on every card, for the trainer too, so they see what students see.
   const price = c => inUsd(c)
-    ? `${usdOk(c.regular_price_usd) ? `<s class="sub">${esc(usdLabel(c.regular_price_usd))}</s> ` : ''}<b style="color:var(--yel)">${esc(usdLabel(c.price_usd))}</b>`
+    ? `<b style="color:var(--yel)">${esc(usdLabel(c.price_usd))}</b>${usdOk(c.regular_price_usd) ? ` <span class="later">later ${esc(usdLabel(c.regular_price_usd))}</span>` : ''}`
     : c.price_label
-    ? `${c.regular_price_label ? `<s class="sub">${esc(c.regular_price_label)}</s> ` : ''}<b style="color:var(--yel)">${esc(c.price_label)}</b>`
+    ? `<b style="color:var(--yel)">${esc(c.price_label)}</b>${c.regular_price_label ? ` <span class="later">later ${esc(c.regular_price_label)}</span>` : ''}`
     : (isT ? '<span class="tag warn">No price set</span>' : '');
   const body = `<h1>Courses</h1><p class="sub">Choose a course to open, or see what is inside before you join.</p>${currencySwitch(list.some(c => usdOk(c.price_usd)))}
   <div class="grid">${list.map(c => {
