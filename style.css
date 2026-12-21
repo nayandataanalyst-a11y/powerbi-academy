@@ -283,3 +283,14 @@ body .card{background:#0d3436;border-color:var(--edge)}
 @media (max-width:520px){.pub-top{flex-wrap:nowrap}.pub-acts .btn{display:none}.pub-acts .pub-in{border:2px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 14px}}
 @media (max-width:420px){.hero-proof{grid-template-columns:1fr 1fr}.hero-proof li:last-child{grid-column:1/-1}.pub-acts .btn{padding:8px 14px;font-size:14px}.pub-top .logo{font-size:17px}.hero .lead{font-size:17px}.plan-price b{font-size:30px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* LinkedIn recommendations (homepage, after the trainer section) */
+.voices{max-width:1140px;margin:0 auto;padding:30px 24px 20px;color:var(--grey);scroll-margin-top:70px}
+.voices h2{color:#fff;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em;margin:8px 0 18px}
+.vc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.vc{margin:0;display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:linear-gradient(180deg,#0f3b3c,#0b2f30);border:1px solid var(--edge);border-radius:20px;padding:22px 24px}
+.vc blockquote{margin:0;color:#e2f4f0;font-size:16.5px;line-height:1.6}
+.vc figcaption{border-top:1px solid rgba(255,255,255,.1);padding-top:12px}
+.vc figcaption b{display:block;color:#fff}.vc figcaption span{display:block;font-size:14px}.vc figcaption small{color:var(--cyan);font-weight:700;font-size:12.5px}
+.vc-note{font-size:13px;margin:12px 0 0}
+.voices[hidden]{display:none}
