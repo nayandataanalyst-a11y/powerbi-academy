@@ -53,12 +53,15 @@ async function start() {
   if ($('about')) $('about').hidden = !!user && !isVerify();
   if ($('projects')) $('projects').hidden = !!user && !isVerify();
   if ($('trainer')) $('trainer').hidden = !!user && !isVerify();
+  // Public pages (home, sign-in, verify) use the dark teal "studio" look; course screens keep theirs.
+  document.body.classList.toggle('pub', !user || isVerify());
+  if (user && $('pubfoot')) $('pubfoot').remove();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
-  // #/join (the showcase's "Start the demo" buttons) opens the sign-up form at the top of the page.
+  // #/join (the "Start the demo" buttons) opens the sign-up form and scrolls to it.
   // A signed-out visitor who opens #/course/2 gets that course once they sign in, even when
   // the email confirmation link brings them back without the address.
   { const m = location.hash.match(/^#\/course\/(\d+)/); if (!user && m) try { localStorage.setItem('course', m[1]); } catch (e) {} }
-  if (!user) { profile = null; if (location.hash === '#/join') { scrollTo(0, 0); return authView('up'); } return authView(); }
+  if (!user) { profile = null; if (location.hash === '#/join') { authView('up'); return $('signin').scrollIntoView(); } return authView(); }
   if (recovering) return newPasswordView();
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   profile = p || { full_name: user.email, role: 'student', email: user.email };
@@ -181,29 +184,79 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 // Visitors cannot read the courses table before they sign in, so names and prices come from
 // config.js (the demo course, plus FEATURED_COURSE). Course links remember the course, so
 // signing in or confirming the email opens it.
-function offersHtml() {
-  const f = C.FEATURED_COURSE;
-  const rows = [
-    C.PRICE_LABEL && { tag: 'Demo', id: 1, title: C.DEMO_TITLE || 'Business domain understanding before Power BI',
-      inr: C.PRICE_LABEL, usd: C.PRICE_LABEL_INTL },
-    f && f.TITLE && { tag: 'New', id: f.ID, title: f.TITLE, note: f.NOTE, inr: f.PRICE_LABEL, oldInr: f.REGULAR_PRICE_LABEL,
-      usd: f.PRICE_LABEL_INTL, oldUsd: f.REGULAR_PRICE_LABEL_INTL }].filter(Boolean);
-  if (!rows.length) return '';
-  const price = (p, o) => p ? `<b>${esc(p)}</b>${o ? ` <span class="later">later ${esc(o)}</span>` : ''}` : '-';
-  return `<div class="offers"><div class="offers-head"><span></span><span>India</span><span>Outside India</span></div>${rows.map(r => `
-    <div class="offer"><div class="offer-name"><span class="offer-tag${r.tag === 'New' ? ' new' : ''}">${r.tag}</span>
-      <a href="#/course/${+r.id}">${esc(r.title)}</a>${r.note ? `<small>${esc(r.note)}</small>` : ''}</div>
-      <div class="offer-price" data-l="India">${price(r.inr, r.oldInr)}</div><div class="offer-price" data-l="Outside India">${price(r.usd, r.oldUsd)}</div></div>`).join('')}</div>`;
-}
 // "I am a" choice on the sign-up form: tells the trainer which audience each student comes from.
 function segmentField() {
   const seg = storedSegment(), o = (v, t) => `<option value="${v}"${seg === v ? ' selected' : ''}>${t}</option>`;
   return `<label for="sg">I am a</label><select id="sg" required class="mini-select" style="width:100%;padding:12px 14px;font-size:16px;margin:6px 0 12px">
   <option value="">Choose one</option>${o('student', 'College student')}${o('graduate', 'Recent graduate or job seeker')}${o('professional', 'Working professional')}</select>`;
 }
+/* ---------- public home: header, hero and plan cards (studio look) ---------- */
+function pubHeader() {
+  return `<header class="pub-top">${logo()}<nav aria-label="Sections"><a href="#plans" data-go="plans">Plans</a><a href="#projects" data-go="projects">Projects</a><a href="#trainer" data-go="trainer">Trainer</a><a href="#about" data-go="about">FAQ</a></nav>
+  <div class="pub-acts"><a href="#signin" data-go="signin" data-mode="in" class="pub-in">Sign in</a><a class="btn" href="#/join">Start the demo</a></div></header>`;
+}
+function heroHtml() {
+  const both = [C.PRICE_LABEL, C.PRICE_LABEL_INTL].filter(Boolean).join(' or ');
+  return `<section class="hero" aria-labelledby="hero-h"><div class="hero-copy">
+  <span class="eyebrow">Power BI &middot; Microsoft Power Platform &middot; Online</span>
+  <h1 id="hero-h">Learn Power BI<br>the <s>button</s><br><span class="nw"><em>business-first</em> way</span></h1>
+  <p class="lead">Start from the business problem, then build the dashboard that answers it. Short lessons, real projects and homework reviewed by ${esc(C.TRAINER)}, for learners in India and around the world.</p>
+  <div class="hero-ctas"><a class="btn" href="#/join">Start the demo${both ? ` &middot; ${esc(both)}` : ''}</a><a class="btn ghost" href="#plans" data-go="plans">Compare plans</a></div>
+  <ul class="hero-proof"><li><b>10 years</b>with a Microsoft Solutions Partner</li><li><b>5 countries</b>US, UK, Japan, UAE, India</li><li><b>Verified</b>certificate with a QR code</li></ul>
+  </div><div class="hero-art" aria-hidden="true"><div class="hero-glow"></div>
+  <div class="hero-screen"><img src="projects/img/retail.jpg" alt="" width="960" height="540"></div>
+  <span class="hero-chip c1">Net sales +15.9%</span><span class="hero-chip c2">Business question first</span>
+  <img class="hero-pres" src="img/nayan-studio.webp" alt="" width="602" height="335"></div></section>`;
+}
+// Plan cards. Prices come from config.js (keep them in step with the course settings);
+// both prices are always shown, so visitors in and outside India see what they pay.
+function plansHtml() {
+  const f = C.FEATURED_COURSE;
+  const price = (inr, usd, oldInr, oldUsd) => `<div class="plan-price"><div><b>${esc(inr)}</b><span>in India</span></div><div><b>${esc(usd)}</b><span>outside India</span></div></div>${oldInr ? `<p class="plan-later">Price later: ${esc(oldInr)} or ${esc(oldUsd)}</p>` : ''}`;
+  const li = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
+  const cards = [
+    `<article class="plan"><span class="plan-tag">Free</span><h3>Starter guides</h3><p class="plan-for">See how the business-first method works before you pay anything.</p>
+     <div class="plan-price"><div><b>Free</b><span>everywhere</span></div></div>
+     ${li(['Power BI fresher kit (PDF)', 'Business departments 101 (PDF)', 'Report automation checklist (PDF)', 'Free lessons on YouTube'])}
+     <a class="btn ghost" href="students/">Get the free guides</a></article>`,
+    C.PRICE_LABEL && `<article class="plan"><span class="plan-tag">Demo session</span><h3>${esc(C.DEMO_TITLE || 'Power BI Business-First Demo')}</h3><p class="plan-for">Try the course style in one sitting: understand the business before you open Power BI.</p>
+     ${price(C.PRICE_LABEL, C.PRICE_LABEL_INTL)}
+     ${li(['Short video lessons', 'Interactive training slides', 'Homework reviewed by your trainer', 'Final quiz and verifiable certificate'])}
+     <a class="btn" href="#/join" data-course="1">Start the demo</a></article>`,
+    f && f.TITLE && `<article class="plan best"><span class="plan-tag">${esc(f.NOTE || 'New')}</span><h3>${esc(f.TITLE)}</h3><p class="plan-for">The full Microsoft PL-300 path, taught the business-first way on real-looking company data.</p>
+     ${price(f.PRICE_LABEL, f.PRICE_LABEL_INTL, f.REGULAR_PRICE_LABEL, f.REGULAR_PRICE_LABEL_INTL)}
+     ${li(['Module 0 available now, one new module a week', 'Retail and manufacturing practice datasets', 'Homework feedback and 2 timed mock exams', 'Lifetime access to every module', 'Microsoft exam fee is paid separately'])}
+     <a class="btn" href="#/join" data-course="${+f.ID}">Join the founding batch</a></article>`].filter(Boolean);
+  return `<section id="plans" class="plans" aria-labelledby="plans-h"><span class="eyebrow">Plans</span><h2 id="plans-h">Pick where you start</h2>
+  <p class="plans-sub">One-time payment, no subscription. Pay in ₹ by UPI, card or netbanking in India, or in US$ by Visa or Mastercard from anywhere else.</p>
+  <div class="plan-grid">${cards.join('')}</div></section>`;
+}
+// On the public home the footer goes below the static sections, at the very end of the page.
+function pubFooter() {
+  let f = $('pubfoot');
+  if (!f) { f = document.createElement('div'); f.id = 'pubfoot'; ($('about') || $('app')).after(f); }
+  f.innerHTML = footer();
+}
+function bindPublic() {
+  document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => {
+    const t = $(a.dataset.go); if (!t) return;
+    e.preventDefault();
+    // "Sign in" from the header swaps a sign-up or reset form back to the sign-in form.
+    if (a.dataset.mode && ($('em2') || !$('pw'))) authView(a.dataset.mode);
+    $(a.dataset.go).scrollIntoView({ behavior: 'smooth' });
+  });
+  // A second "Start the demo" click keeps the same address, so no hashchange: open the form here.
+  document.querySelectorAll('a[href="#/join"]').forEach(a => a.addEventListener('click', e => {
+    if (location.hash !== '#/join') return;
+    e.preventDefault(); if (!$('em2')) authView('up'); $('signin').scrollIntoView({ behavior: 'smooth' });
+  }));
+  document.querySelectorAll('[data-course]').forEach(a => a.addEventListener('click', () => {
+    try { localStorage.setItem('course', a.dataset.course); } catch (e) {}
+  }));
+}
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `<main><div class="auth card"><h1>${esc(C.COURSE_NAME)}</h1><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}${offersHtml()}
+  $('app').innerHTML = `${pubHeader()}${heroHtml()}${plansHtml()}<main id="signin"><div class="auth card"><span class="eyebrow">${up ? 'New student' : reset ? 'Password help' : 'Welcome back'}</span><h2>${up ? 'Create your account' : reset ? 'Reset your password' : 'Sign in'}</h2><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">' + segmentField():''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
@@ -212,10 +265,12 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   <div class="err ${note && noteOk?'ok':''}" id="err">${esc(note)}</div><button type="submit">${up?'Create account':reset?'Email me a reset link':'Sign in'}</button>
   <div id="extra"></div>
   <p><a href="#" id="sw">${up||reset?'I already have an account':'New student? Create an account'}</a>${mode==='in'?' &middot; <a href="#" id="fg">Forgot password?</a>':''}</p>
-  <p class="sub" style="font-size:13px;margin:0"><a href="#/verify">Verify a certificate</a></p></form></div></main>${footer()}`;
+  <p class="sub" style="font-size:13px;margin:0"><a href="#/verify">Verify a certificate</a></p></form></div></main>`;
   if (prefill) $('em').value = prefill;
-  $('sw').onclick = e => { e.preventDefault(); authView(up || reset ? 'in' : 'up'); };
-  if ($('fg')) $('fg').onclick = e => { e.preventDefault(); authView('reset'); };
+  pubFooter();
+  bindPublic();
+  $('sw').onclick = e => { e.preventDefault(); authView(up || reset ? 'in' : 'up'); $('signin').scrollIntoView(); };
+  if ($('fg')) $('fg').onclick = e => { e.preventDefault(); authView('reset'); $('signin').scrollIntoView(); };
   $('f').onsubmit = async e => {
     e.preventDefault();
     const er = $('err'), email = $('em').value.trim().toLowerCase();
@@ -1021,6 +1076,7 @@ async function verifyView(id) {
   const back = user ? '<a href="#/home">Back to the academy</a>' : '<a href="#/home">Go to the academy</a>';
   const form = `<form id="vf" style="display:flex;gap:8px;flex-wrap:wrap"><input id="vid" placeholder="JBA-XXXX-XXXX" value="${esc(id)}" style="flex:1;min-width:200px;margin:0" autocomplete="off"><button type="submit">Check</button></form>`;
   const page = body => {
+    if ($('pubfoot')) $('pubfoot').remove();
     $('app').innerHTML = `<header>${logo()}<div class="who">${back}</div></header>
     <main><h1>Verify a certificate</h1><p class="sub">Enter the certificate ID printed at the bottom of the certificate.</p><div class="card">${form}</div>${body}</main>${footer()}`;
     $('vf').onsubmit = e => { e.preventDefault(); const v = $('vid').value.trim().toUpperCase(); if (v) location.hash = '#/verify/' + encodeURIComponent(v); };
