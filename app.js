@@ -53,8 +53,6 @@ async function start() {
   if ($('about')) $('about').hidden = !!user && !isVerify();
   if ($('projects')) $('projects').hidden = !!user && !isVerify();
   if ($('trainer')) $('trainer').hidden = !!user && !isVerify();
-  // Public pages (home, sign-in, verify) use the dark teal "studio" look; course screens keep theirs.
-  document.body.classList.toggle('pub', !user || isVerify());
   if (user && $('pubfoot')) $('pubfoot').remove();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
   // #/join (the "Start the demo" buttons) opens the sign-up form and scrolls to it.
@@ -101,7 +99,7 @@ function shell(active, body) {
   const isT = profile.role === 'trainer', trainer = isT && viewAs !== 'student';
   $('app').innerHTML = `<header>${logo()}
   <nav>${visibleCourses().length > 1 ? `<a href="#/courses" class="${active==='courses'?'on':''}" title="Switch course">Courses</a>` : ''}<a id="nav-home" href="#/home" class="${active==='home'?'on':''}">Lessons</a><a href="#/slides" class="${active==='slides'?'on':''}">Slides</a><a href="#/quiz" class="${active==='quiz'?'on':''}">Quiz</a><a href="#/homework" class="${active==='homework'?'on':''}">Homework</a><a href="#/certificate" class="${active==='cert'?'on':''}">Certificate</a>${trainer?`<a href="#/trainer" class="${active==='trainer'?'on':''}">Trainer</a><a href="#/editor" class="${active==='editor'?'on':''}">Editor</a>`:''}</nav>
-  <div class="who"><a href="#/notifications" class="bell${active==='notes'?' on':''}" id="bell" aria-label="Notifications" title="Notifications">&#128276;<span id="bellc" hidden></span></a> ${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#0b1b4a;color:#fff;border:2px solid #38c8ff;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
+  <div class="who"><a href="#/notifications" class="bell${active==='notes'?' on':''}" id="bell" aria-label="Notifications" title="Notifications">&#128276;<span id="bellc" hidden></span></a> ${esc(profile.full_name || profile.email)}${isT ? '<select id="va" style="padding:4px 8px;border-radius:10px;background:#082b2c;color:#fff;border:2px solid #4BE3B8;font-family:inherit"><option value="trainer"' + (trainer ? ' selected' : '') + '>Trainer view</option><option value="student"' + (trainer ? '' : ' selected') + '>Student view</option></select>' : ''} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header><main>${body}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
   refreshBell();
   if ($('va')) $('va').onchange = e => {
@@ -460,7 +458,7 @@ async function startPayment() {
       key: o.key_id, order_id: o.order_id, amount: o.amount, currency: o.currency,
       name: C.COURSE_NAME, description: SITE_NAME().slice(0, 250),
       prefill: { name: profile.full_name || '', email: user.email },
-      theme: { color: '#38c8ff' },
+      theme: { color: '#1f6f6a' },
       handler: async resp => {
         er.className = 'err ok'; er.textContent = 'Payment received. Confirming...';
         try { await callFn('verify-payment', resp); await waitForEnrolment(); }
