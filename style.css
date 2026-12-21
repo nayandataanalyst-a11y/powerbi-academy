@@ -294,3 +294,40 @@ body .card{background:#0d3436;border-color:var(--edge)}
 .vc figcaption b{display:block;color:#fff}.vc figcaption span{display:block;font-size:14px}.vc figcaption small{color:var(--cyan);font-weight:700;font-size:12.5px}
 .vc-note{font-size:13px;margin:12px 0 0}
 .voices[hidden]{display:none}
+
+/* ---------- Phones and small tablets ---------- */
+@media (max-width:760px){
+ /* signed-in header: logo and account on one row, the page links as a swipeable strip below */
+ header:not(.pub-top){padding:10px 14px;gap:8px;display:grid;grid-template-columns:1fr auto;align-items:center}
+ header:not(.pub-top) .logo{font-size:17px}
+ header:not(.pub-top) nav{grid-column:1/-1;grid-row:2;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -14px;padding:0 14px}
+ header:not(.pub-top) nav::-webkit-scrollbar{display:none}
+ header:not(.pub-top) nav a{flex:none;margin:0;padding:8px 12px;border-radius:999px;border:0;background:rgba(255,255,255,.06);font-size:15px}
+ header:not(.pub-top) nav a.on{background:var(--cyan);color:var(--ink)}
+ header:not(.pub-top) .who{display:flex;align-items:center;gap:8px;font-size:0;justify-content:flex-end;flex-wrap:nowrap;min-width:0}
+ header:not(.pub-top) .who>*{font-size:14px}
+ header:not(.pub-top) .who .bell{font-size:20px;margin:0}
+ header:not(.pub-top) .who button{padding:6px 12px!important;white-space:nowrap}
+ /* trainers also get the view picker: give the account controls their own row */
+ header:not(.pub-top) .who:has(select){grid-column:1/-1;grid-row:3;justify-content:flex-start}
+ header:not(.pub-top) .who select{max-width:150px;min-height:36px}
+ main{padding:16px 14px}
+ h1{font-size:25px}
+ .card{padding:16px;border-radius:16px}
+ .q{font-size:20px}.opt{font-size:16px;padding:12px 14px}
+ .big{font-size:56px}
+ .row{gap:8px}.row>.btn,.row>button{flex:1 1 auto;text-align:center}
+ /* wide tables scroll sideways instead of squashing */
+ .scroll table,.lesson-body table{min-width:520px}
+ .lesson-body table{display:block;overflow-x:auto}
+ .lesson-body{overflow-wrap:anywhere}
+ .toolbar{top:0}
+ .auth{margin:10px auto}
+ .foot{padding:14px;gap:10px}
+}
+/* comfortable tap targets on touch screens */
+@media (pointer:coarse){
+ button,.btn,select{min-height:42px}
+ button.mini,.btn.mini{min-height:36px;padding:6px 14px}
+ .foot a,.policy-links a{display:inline-block;padding:6px 4px}
+}
