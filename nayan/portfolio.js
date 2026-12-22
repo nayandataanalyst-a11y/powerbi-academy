@@ -1,4 +1,4 @@
-// Nayan's portfolio page: two-scene hero, drifting projects, ID card, project lift, skills table and the sideways experience strip.
+// Nayan's portfolio page: two-scene hero, robot, drifting projects, ID card, project lift, skills table and the sideways experience strip.
 (function () {
   const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const wait = ms => new Promise(r => setTimeout(r, calm.matches ? 0 : ms));
@@ -27,7 +27,7 @@
   // Pause control for the drifting projects and the brush lettering
   let paused = false;
   $('pause').addEventListener('click', () => {
-    paused = !paused; $('reel').classList.toggle('still', paused);
+    paused = !paused; $('reel').classList.toggle('still', paused); hero.classList.toggle('stillness', paused);
     $('pause').textContent = paused ? 'Play motion' : 'Pause motion';
   });
 
@@ -39,6 +39,21 @@
     me.style.translate = `${(x * 14).toFixed(1)}px 0`;
     giant.style.setProperty('--shift', `${(x * -18).toFixed(1)}px`);
   }, { passive: true });
+
+  // The robot: blinks, and taps the screen to bring up the next project
+  const bot = $('bot'), screen = $('mon').firstElementChild, shots = [...document.querySelectorAll('.belt a img')].map(i => i.getAttribute('src'));
+  let shot = 0, botSeen = true;
+  const flash = (name, ms) => { bot.classList.add(name); setTimeout(() => bot.classList.remove(name), ms); };
+  const botIdle = () => paused || calm.matches || document.hidden || !botSeen;
+  new IntersectionObserver(e => { botSeen = e[0].isIntersecting; }).observe(bot);
+  setInterval(async () => {
+    if (botIdle()) return;
+    const img = new Image(); img.alt = ''; img.src = shots[shot = (shot + 1) % shots.length];
+    try { await img.decode(); } catch (e) { return; }
+    flash('tap', 900);
+    setTimeout(() => { screen.append(img); setTimeout(() => { while (screen.children.length > 1) screen.firstChild.remove(); }, 500); }, 430);
+  }, 4500);
+  setInterval(() => { if (!botIdle()) flash('blink', 140); }, 3100);
 
   // ID card: swings when it comes into view, flips on request
   const hang = $('hang'), card = $('idcard'), faces = card.children;
