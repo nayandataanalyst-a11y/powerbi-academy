@@ -202,7 +202,7 @@ function heroHtml() {
   <h1 id="hero-h">Learn Power BI<br>the <s>button</s><br><span class="nw"><em>business-first</em> way</span></h1>
   <p class="lead">Start from the business problem, then build the dashboard that answers it. Short lessons, real projects and homework reviewed by ${esc(C.TRAINER)}, for learners in India and around the world.</p>
   <div class="hero-ctas"><a class="btn" href="#/join">Start the demo${both ? ` &middot; ${esc(both)}` : ''}</a><a class="btn ghost" href="#plans" data-go="plans">Compare plans</a></div>
-  <ul class="hero-proof"><li><b>10 years</b>with a Microsoft Solutions Partner</li><li><b>5 countries</b>US, UK, Japan, UAE, India</li><li><b>Verified</b>certificate with a QR code</li></ul>
+  <ul class="hero-proof"><li><b>10 years</b>with a Microsoft Solutions Partner</li><li><b>25+ clients</b>US, UK, Japan, UAE, India</li><li><b>Verified</b>certificate with a QR code</li></ul>
   </div><div class="hero-art" aria-hidden="true"><div class="hero-glow"></div>
   <div class="hero-screen"><img src="projects/img/retail.jpg" alt="" width="960" height="540"></div>
   <span class="hero-chip c1">Net sales +15.9%</span><span class="hero-chip c2">Business question first</span>
