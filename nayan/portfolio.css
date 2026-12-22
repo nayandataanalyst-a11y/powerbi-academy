@@ -32,25 +32,15 @@ a{color:var(--mint)}img{display:block;max-width:100%}
 .brush span{display:inline-block;padding:0 .15em .1em 0}.brush .turn{animation:paint .9s ease-out}
 @keyframes paint{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
 .reel{position:absolute;left:0;right:0;top:46px;perspective:1300px}
-.belt{display:flex;width:max-content;transform-origin:50vw 50%;animation:drift 70s linear infinite}
+.belt{display:flex;width:max-content;transform-origin:50vw 50%;animation:drift 110s linear infinite}
 .belt ul{display:flex;gap:44px;list-style:none;margin:0;padding:0 44px 0 0}
 .belt li{width:clamp(300px,27vw,440px);transform:rotateY(-10deg)}
 .belt img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:top;border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.4)}
 .belt a{display:block;border-radius:12px;transition:transform .25s}.belt a:hover,.belt a:focus-visible{transform:scale(1.04)}
 .reel:hover .belt,.reel:focus-within .belt,.reel.still .belt{animation-play-state:paused}
 @keyframes drift{to{transform:translateX(-50%)}}
-/* the cartoon of Nayan: portfolio.js moves the head, eyes and hand */
-.toon{position:absolute;bottom:0;left:57%;transform:translateX(-50%);height:min(89%,56vw);width:auto;aspect-ratio:76/80;pointer-events:none}
-.toon path,.toon circle,.toon ellipse{pointer-events:auto}
-.toon g{transform-box:view-box}
-.t-body,.t-lap{transform-origin:380px 800px;animation:breathe 4.4s ease-in-out infinite}.t-lap{animation-name:hold}
-@keyframes breathe{50%{transform:scaleY(1.008)}}@keyframes hold{50%{transform:translateY(-6px)}}
-.t-eye{transform-origin:380px 268px;transition:transform .07s}.blink .t-eye{transform:scaleY(.06)}
-#tWave{transform-origin:128px 700px;animation:sway 5s ease-in-out infinite}.wave #tWave{animation:wave 1.9s ease-in-out}
-@keyframes sway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(4deg)}}
-@keyframes wave{0%,100%{transform:rotate(-2deg)}15%,50%,84%{transform:rotate(-13deg)}32%,67%{transform:rotate(16deg)}}
-#tBrow,#tMouth{transition:transform .25s}.wave #tBrow{transform:translateY(-9px)}#tMouth{transform-origin:380px 354px}.wave #tMouth{transform:scale(1.15,1.4)}
-.stillness .toon *{animation-play-state:paused!important}
+.giant{translate:var(--shift,0) 0}
+.me{transition:translate .5s ease-out;position:absolute;bottom:0;left:52%;transform:translateX(-27%);width:min(68vw,1040px,125svh);max-width:none;height:auto;pointer-events:none;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%)}
 .intro{position:absolute;left:var(--pad);bottom:48px;width:min(400px,30vw);z-index:2}
 .quote{position:absolute;right:var(--pad);top:calc(46px + clamp(300px,27vw,440px)*.5625 + 34px);width:min(250px,20vw);margin:0;z-index:2}
 .quote blockquote{margin:0;font-size:18px;font-weight:500;line-height:1.45;color:#dcf1ec}.quote figcaption{font-family:Signature,cursive;font-size:44px;line-height:1.2;color:var(--gold);margin-top:6px}
@@ -123,7 +113,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px 20px;padding:22px var(--pad) 34px;bor
  .reel,.quote,.giant,.hang{visibility:visible!important;opacity:1!important;translate:none!important}
  .giant{position:static;font-size:22.4vw;margin-top:16px}.brush{left:5vw;top:52px;font-size:13vw}.stage{position:relative}
  .reel{order:3;position:relative;top:auto;padding:34px 0 10px}.belt ul{gap:20px;padding-right:20px}.belt li{width:250px}
- .toon{position:relative;left:auto;transform:none;align-self:center;flex:none;height:auto;width:min(94vw,520px);margin:-15vw auto 0}
+ .me{position:relative;display:block;left:auto;transform:none;width:min(112vw,680px);margin:-6vw auto 0;flex:none;align-self:center;-webkit-mask-image:none;mask-image:none}
  .intro{position:relative;left:auto;bottom:auto;width:auto;padding:28px 20px 0;background:var(--bg)}
  .quote{position:static;width:auto;padding:34px 20px 20px}.quote blockquote{font-size:20px}
  .quote{order:4}.pause{order:5;position:static;align-self:flex-end;margin-right:8px;background:none}
@@ -135,4 +125,4 @@ footer{display:flex;flex-wrap:wrap;gap:8px 20px;padding:22px var(--pad) 34px;bor
  .rail{gap:44px;align-items:flex-start}.contact{padding-top:80px}.two{grid-template-columns:1fr;gap:44px}.two .btn{margin-top:0}
 }
 @media (max-width:420px){.brand span{font-size:15px}.btn.small{padding:6px 14px;font-size:14px}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hang.swing,.brush .turn,.belt,.toon *{animation:none!important}.reel{overflow-x:auto}.pause{display:none}.giant,.hang,.reel,.quote{transition:none}.door,.id{transition:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hang.swing,.brush .turn,.belt{animation:none}.reel{overflow-x:auto}.pause{display:none}.giant,.hang,.reel,.quote,.me{transition:none}.door,.id{transition:none}}
