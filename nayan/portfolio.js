@@ -1,4 +1,4 @@
-// Nayan's portfolio page: role flap, ID card, project lift, skills table and the sideways experience strip.
+// Nayan's portfolio page: two-scene hero, drifting projects, ID card, project lift, skills table and the sideways experience strip.
 (function () {
   const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const wait = ms => new Promise(r => setTimeout(r, calm.matches ? 0 : ms));
@@ -8,20 +8,33 @@
   ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref'].forEach(k => { if (q.get(k)) keep.set(k, q.get(k)); });
   if ([...keep].length) document.querySelectorAll('a[data-demo]').forEach(a => { a.href = '../?' + keep + '#/join'; });
 
-  // "I am a ..." flap
-  const roles = ['Power BI trainer', 'solution architect', 'Power Platform team lead', 'industry speaker'];
+  // Hero: once the visitor scrolls, the name and card make way for the projects drifting behind the portrait.
+  const hero = $('hero'), roomy = matchMedia('(min-width: 901px)');
+  const scene = () => hero.classList.toggle('two-up', hero.classList.contains('scenes') && scrollY > innerHeight * .3);
+  const setScenes = () => { hero.classList.toggle('scenes', roomy.matches && !calm.matches); scene(); };
+  roomy.addEventListener('change', setScenes); calm.addEventListener('change', setScenes);
+  addEventListener('scroll', scene, { passive: true }); setScenes();
+
+  // Brush lettering across the name
+  const words = ['Power BI', 'DAX', 'Power Apps', 'Automation', 'Copilot'];
   let r = 0;
   setInterval(() => {
-    if (calm.matches || document.hidden) return;
-    const el = $('role'); r = (r + 1) % roles.length;
-    el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn');
-    setTimeout(() => { el.textContent = roles[r]; $('an').textContent = /^[aeiou]/i.test(roles[r]) ? 'an' : 'a'; }, 250);
+    if (paused || calm.matches || document.hidden) return;
+    const el = $('role'); r = (r + 1) % words.length;
+    el.textContent = words[r]; el.classList.remove('turn'); void el.offsetWidth; el.classList.add('turn');
   }, 2800);
 
-  // ID card: swings on arrival, flips on request
+  // Pause control for the drifting projects and the brush lettering
+  let paused = false;
+  $('pause').addEventListener('click', () => {
+    paused = !paused; $('reel').classList.toggle('still', paused);
+    $('pause').textContent = paused ? 'Play motion' : 'Pause motion';
+  });
+
+  // ID card: swings when it comes into view, flips on request
   const hang = $('hang'), card = $('idcard'), faces = card.children;
   const swing = () => { hang.classList.remove('swing'); void hang.offsetWidth; hang.classList.add('swing'); };
-  swing();
+  new IntersectionObserver((e, o) => { if (e[0].isIntersecting) { swing(); o.disconnect(); } }, { threshold: .4 }).observe(hang);
   $('flip').addEventListener('click', () => {
     const on = card.classList.toggle('on');
     $('flip').setAttribute('aria-pressed', on);
