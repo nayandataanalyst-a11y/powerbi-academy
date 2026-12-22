@@ -1,4 +1,4 @@
-// Nayan's portfolio page: two-scene hero, drifting projects, ID card, project lift, skills table and the sideways experience strip.
+// Nayan's portfolio page: two-scene hero, cartoon, drifting projects, ID card, project lift, skills table and the sideways experience strip.
 (function () {
   const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const wait = ms => new Promise(r => setTimeout(r, calm.matches ? 0 : ms));
@@ -27,9 +27,41 @@
   // Pause control for the drifting projects and the brush lettering
   let paused = false;
   $('pause').addEventListener('click', () => {
-    paused = !paused; $('reel').classList.toggle('still', paused);
+    paused = !paused; $('reel').classList.toggle('still', paused); hero.classList.toggle('stillness', paused);
     $('pause').textContent = paused ? 'Play motion' : 'Pause motion';
   });
+
+  // The cartoon: looks at the pointer (or glances around), blinks, and waves on arrival and when tapped
+  const toon = $('toon'), pups = toon.querySelectorAll('.t-pup'), look = { x: 0, y: 0 }, aim = { x: 0, y: 0 };
+  let lastPointer = -1e9, onScreen = true;
+  const idle = () => paused || calm.matches || document.hidden || !onScreen;
+  const clamp = n => Math.max(-1, Math.min(1, n));
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch') return;
+    const b = toon.getBoundingClientRect(); lastPointer = performance.now();
+    aim.x = clamp((e.clientX - b.left - b.width / 2) / (innerWidth * .4)); aim.y = clamp((e.clientY - b.top - b.height * .33) / (innerHeight * .45));
+  }, { passive: true });
+  setInterval(() => { // no pointer for a while: glance around, or up at the projects in scene two
+    if (performance.now() - lastPointer < 2500) return;
+    aim.x = Math.random() * 1.6 - .8; aim.y = hero.classList.contains('two-up') ? -.9 : Math.random() * .8 - .4;
+  }, 2200);
+  function pose() {
+    if (!idle() && Math.abs(aim.x - look.x) + Math.abs(aim.y - look.y) > .002) {
+      look.x += (aim.x - look.x) * .09; look.y += (aim.y - look.y) * .09;
+      const { x, y } = look, move = (id, k) => $(id).setAttribute('transform', `translate(${(x * k).toFixed(2)} ${(y * k * .7).toFixed(2)})`);
+      $('tHead').setAttribute('transform', `translate(${(x * 5).toFixed(2)} ${(y * 4).toFixed(2)}) rotate(${(x * 5).toFixed(2)} 380 430)`);
+      move('tFeat', 11); move('tHair1', 3); move('tEars', -5);
+      pups.forEach(p => p.setAttribute('transform', `translate(${(x * 8).toFixed(2)} ${(y * 5).toFixed(2)})`));
+    }
+    requestAnimationFrame(pose);
+  }
+  requestAnimationFrame(pose);
+  (function blink() {
+    setTimeout(() => { if (!idle()) { toon.classList.add('blink'); setTimeout(() => toon.classList.remove('blink'), 130); } blink(); }, 1800 + Math.random() * 3200);
+  })();
+  const wave = () => { if (idle() || toon.classList.contains('wave')) return; toon.classList.add('wave'); setTimeout(() => toon.classList.remove('wave'), 1900); };
+  toon.addEventListener('click', wave); setTimeout(wave, 900); setInterval(wave, 14000);
+  new IntersectionObserver(e => { onScreen = e[0].isIntersecting; }).observe(toon);
 
   // ID card: swings when it comes into view, flips on request
   const hang = $('hang'), card = $('idcard'), faces = card.children;
