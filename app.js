@@ -53,6 +53,7 @@ async function start() {
   if ($('about')) $('about').hidden = !!user && !isVerify();
   if ($('projects')) $('projects').hidden = !!user && !isVerify();
   if ($('trainer')) $('trainer').hidden = !!user && !isVerify();
+  if ($('workshops')) $('workshops').hidden = !!user && !isVerify();
   if ($('voices')) $('voices').hidden = !!user && !isVerify();
   if (user && $('pubfoot')) $('pubfoot').remove();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
@@ -191,7 +192,7 @@ function segmentField() {
 }
 /* ---------- public home: header, hero and plan cards (studio look) ---------- */
 function pubHeader() {
-  return `<header class="pub-top">${logo()}<nav aria-label="Sections"><a href="#plans" data-go="plans">Plans</a><a href="#projects" data-go="projects">Projects</a><a href="#trainer" data-go="trainer">Trainer</a><a href="#voices" data-go="voices">Reviews</a><a href="#about" data-go="about">FAQ</a></nav>
+  return `<header class="pub-top">${logo()}<nav aria-label="Sections"><a href="#plans" data-go="plans">Plans</a><a href="#projects" data-go="projects">Projects</a><a href="#trainer" data-go="trainer">Trainer</a><a href="#workshops" data-go="workshops">Workshops</a><a href="#voices" data-go="voices">Reviews</a><a href="#about" data-go="about">FAQ</a></nav>
   <div class="pub-acts"><a href="#signin" data-go="signin" data-mode="in" class="pub-in">Sign in</a><a class="btn" href="#/join">Start the demo</a></div></header>`;
 }
 function heroHtml() {
