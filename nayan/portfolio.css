@@ -114,7 +114,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px 20px;padding:22px var(--pad) 34px;bor
  .hero.scenes{height:auto}.scenes .stage{position:relative;top:auto}
  .stage{height:auto;display:flex;flex-direction:column;background:radial-gradient(90% 340px at 50% 260px,#1f6f6a,transparent 80%),var(--bg)}
  .reel,.quote,.giant,.hang{visibility:visible!important;opacity:1!important;translate:none!important}
- .giant{position:static;font-size:22.4vw;margin-top:16px}.brush{left:5vw;top:52px;font-size:10vw}.stage{position:relative}
+ .giant{position:static;font-size:22.4vw;margin-top:16px}.brush{left:5vw;top:58px;font-size:8vw}.stage{position:relative}
  .reel{order:3;position:relative;top:auto;padding:34px 0 10px}.belt ul{gap:20px;padding-right:20px}.belt li{width:250px}
  .giant{order:-3}.me{order:-2}
  .me{position:relative;bottom:auto;left:auto;transform:none;align-self:center;flex:none;height:auto;width:min(88vw,500px);margin:-14vw auto 0;z-index:1}.desk{display:none}.top-edge{order:-1;position:relative;height:52px;margin-top:-34px;flex:none}
@@ -126,7 +126,7 @@ footer{display:flex;flex-wrap:wrap;gap:8px 20px;padding:22px var(--pad) 34px;bor
  .building{grid-template-columns:minmax(0,1fr);gap:22px}.lift{order:-1;top:70px;z-index:2;padding:0 12px 14px;margin:0 -8px}.ind{height:44px;font-size:24px}
  .plate{min-height:78px;margin-top:10px}.plate p{font-size:17px}.plate .btn{padding:8px 16px}
  .table{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.el{padding:9px 10px;font-size:13px}.el small{top:7px;right:9px}.info{grid-column:span 2;padding:6px 8px 6px 12px}.info b{font-size:20px}.info p{font-size:15.5px;line-height:1.4}
- .rail{gap:44px;align-items:flex-start}.contact{padding-top:80px}.two{grid-template-columns:1fr;gap:44px}.two .btn{margin-top:0}
+ .pin{padding:64px 0 52px}.proof h2{margin-bottom:32px}.rail{gap:40px;align-items:center}.rail .say{width:84vw;max-width:420px}.say blockquote{font-size:17px}.contact{padding-top:80px}.two{grid-template-columns:1fr;gap:44px}.two .btn{margin-top:0}
 }
 @media (max-width:420px){.brand span{font-size:15px}.btn.small{padding:6px 14px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hang.swing,.brush .turn,.belt{animation:none}.reel{overflow-x:auto}.pause{display:none}.giant,.hang,.reel,.quote,.me{transition:none}.door,.id{transition:none}}
