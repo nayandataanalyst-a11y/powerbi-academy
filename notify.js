@@ -3,7 +3,7 @@
    server (database triggers), so the browser only reads them and marks them read.
    Emails are sent by the database through Brevo when the trainer switches them on. */
 
-const NOTE_ICONS = { homework_reviewed: '&#128221;', homework_uploaded: '&#128229;', access_granted: '&#127881;', lesson_published: '&#128218;', referral_reward: '&#127873;' };
+const NOTE_ICONS = { homework_reviewed: '&#128221;', homework_uploaded: '&#128229;', access_granted: '&#127881;', lesson_published: '&#128218;', referral_reward: '&#127873;', new_lead: '&#128100;', payment_received: '&#128176;' };
 
 async function refreshBell() {
   const { data, error } = await sb.from('notifications').select('id').is('read_at', null).limit(99);

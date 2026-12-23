@@ -525,7 +525,7 @@ function lessonView(id) {
   shell('home', `<p><a href="#/home">&lsaquo; All lessons</a></p><div class="card lesson-body"><h1>${lessonNo(l)}. ${esc(l.title)}</h1><p class="sub">${l.mins} minutes</p>${videoBlock(l)}${l.html}
   <div class="row"><span>${prev?`<a class="btn sec" href="#/lesson/${prev.id}">&lsaquo; Previous</a>`:''}</span>
   <button id="mark" ${done?'class="sec"':''}>${done?'Completed (undo)':'Mark as completed'}</button>
-  <span>${next?`<a class="btn" href="#/lesson/${next.id}">Next &rsaquo;</a>`:`<a class="btn" href="#/quiz">Take the quiz</a>`}</span></div></div>`);
+  <span>${next?`<a class="btn" href="#/lesson/${next.id}">Next &rsaquo;</a>`:`<a class="btn" href="#/quiz">Take the quiz</a>`}</span></div></div>${!next && done ? upgradeCard() : ''}`);
   bindLessonFiles(document.querySelector('.lesson-body'));
   bindVideo(document.querySelector('.lesson-body'));
   $('mark').onclick = async () => {
@@ -1039,7 +1039,7 @@ async function certView() {
   ${vt ? `<button id="dlvid">Download video (${vext})</button>` : ''}</div>
   <p class="sub" id="certmsg" style="text-align:center;font-size:14px">${vt ? `The video is recorded live in your browser and takes about 7 seconds. Keep this tab open while it records.${vext === 'WebM' ? ' Your browser saves videos as WebM. For an MP4 file, use Chrome or Edge.' : ''}` : 'Video download needs Chrome or Edge on a computer. The PDF works everywhere.'}</p>
   ${id && !preview ? `<p class="sub" style="text-align:center;font-size:14px">Certificate ID <b>${esc(id)}</b> &middot; anyone can check it at <a href="${esc(verifyUrl)}" target="_blank" rel="noopener">the verify page</a></p>` : ''}
-  <div id="vidbox" class="vidbox" hidden><canvas id="vidcv"></canvas></div>${reviewCard()}`;
+  <div id="vidbox" class="vidbox" hidden><canvas id="vidcv"></canvas></div>${upgradeCard()}${reviewCard()}`;
   const fileBase = ('Certificate-' + data.name + (id ? '-' + id : '')).replace(/[^A-Za-z0-9-]+/g, '-').replace(/-+/g, '-');
   const player = await CERT.mount($('certcv'), data);
   const replay = () => { player.replay(); confetti(); };
@@ -1096,6 +1096,19 @@ async function verifyView(id) {
     <tr><th>ID</th><td>${esc(c.id)}</td></tr></table></div>`);
 }
 
+// Shown when a student finishes the demo (last lesson and certificate page): the next course,
+// from config.js FEATURED_COURSE. Prices come from the course row. Hidden once they own it.
+function upgradeCard() {
+  const f = C.FEATURED_COURSE, c = f && hasCourses && COURSES.find(x => x.id === +f.ID);
+  if (!c || !c.published || c.id === COURSE.id || MYCOURSES.has(c.id)) return '';
+  const now = [c.price_label && `<b>${esc(c.price_label)}</b> in India`, usdOk(c.price_usd) && `<b>${esc(usdLabel(c.price_usd))}</b> outside India`].filter(Boolean).join(' &middot; ');
+  const later = [c.regular_price_label, usdOk(c.regular_price_usd) && usdLabel(c.regular_price_usd)].filter(Boolean).join(' or ');
+  const ask = C.UPI_WHATSAPP && `https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(`Hi Nayan, I finished the ${SITE_NAME()} and have a question about ${c.title}.`)}`;
+  return `<div class="card" id="upgrade" style="border-color:var(--cyan)"><h2>Your next step: ${esc(c.title)}</h2>
+  <p>Keep going with real business projects, homework reviewed by ${esc(C.TRAINER)} and preparation for the Microsoft PL-300 exam. New modules are added as they are released; the course page shows what is ready now.</p>
+  ${now ? `<p style="font-size:18px">${now}${later ? ` <span class="later" style="font-size:15px">later ${esc(later)}</span>` : ''}</p>` : ''}
+  <p style="display:flex;gap:10px;flex-wrap:wrap;margin:0"><a class="btn" href="#/course/${c.id}">See the course</a>${ask ? `<a class="btn sec" target="_blank" rel="noopener" href="${esc(ask)}">Ask Nayan on WhatsApp</a>` : ''}</p></div>`;
+}
 function reviewCard() {
   if (!C.LINKEDIN_URL && !C.YOUTUBE_URL && !C.INSTAGRAM_URL) return '';
   return `<div class="card review"><h2>Connect and share your review</h2>

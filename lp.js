@@ -17,11 +17,15 @@
     let t = {}; try { t = JSON.parse(localStorage.getItem('firsttouch') || '{}') || {}; } catch (x) {}
     const row = { email, first_name: f.fname.value.trim().slice(0, 60), segment: seg, country: f.country.value };
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'referrer'].forEach(k => { if (t[k]) row[k] = String(t[k]).slice(0, 100); });
+    const wa = f.whatsapp ? f.whatsapp.value.trim().slice(0, 30) : ''; if (wa) row.whatsapp = wa;
     btn.disabled = true; box.textContent = 'Sending...';
     try {
-      const r = await fetch(C.SUPABASE_URL + '/rest/v1/leads', { method: 'POST',
+      const send = () => fetch(C.SUPABASE_URL + '/rest/v1/leads', { method: 'POST',
         headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
         body: JSON.stringify(row) });
+      let r = await send();
+      // Before 20261226000000_lead_alerts.sql is run there is no whatsapp column: save the lead without it.
+      if (r.status === 400 && row.whatsapp) { delete row.whatsapp; r = await send(); }
       if (!r.ok && r.status !== 409) throw new Error('status ' + r.status); // 409 = already signed up: still show the guide
       f.hidden = true;
       document.getElementById('leadok').hidden = false;
