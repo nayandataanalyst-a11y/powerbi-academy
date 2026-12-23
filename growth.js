@@ -246,7 +246,7 @@ async function acquisitionCard(days) {
   if (days === undefined) { try { days = +(sessionStorage.getItem('acqDays') || 30); } catch (e) { days = 30; } }
   const since = days ? new Date(Date.now() - days * 864e5).toISOString() : '2000-01-01';
   const [r, ld] = await Promise.all([sb.rpc('acquisition_summary', { p_days: days }),
-    sb.from('leads').select('created_at,first_name,email,segment,country,utm_source,utm_campaign,utm_content,emailed').gte('created_at', since).order('created_at', { ascending: false }).limit(2000)]);
+    sb.from('leads').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(2000)]);
   const main = $('app').querySelector('main');
   if (r.error || !main || !location.hash.startsWith('#/trainer')) return;
   const rows = r.data || [], courses = (COURSES.length ? COURSES : [{ id: 1, title: C.SESSION_NAME || 'Course' }]);
@@ -266,7 +266,7 @@ async function acquisitionCard(days) {
   ${leadsHtml(ld.error ? null : (ld.data || []))}</div>`;
   if ($('acqcard')) $('acqcard').outerHTML = html; else main.insertAdjacentHTML('beforeend', html);
   if ($('leadcsv')) $('leadcsv').onclick = () => {
-    const cols = ['created_at', 'first_name', 'email', 'segment', 'country', 'utm_source', 'utm_campaign', 'utm_content', 'emailed'];
+    const cols = ['created_at', 'first_name', 'email', 'whatsapp', 'segment', 'country', 'utm_source', 'utm_campaign', 'utm_content', 'emailed'];
     // A leading = + - @ would run as a formula in Excel or Sheets, so such cells start with '.
     const q = v => { let t = String(v === null || v === undefined ? '' : v); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
     const csv = [cols.join(',')].concat((ld.data || []).map(x => cols.map(c => q(x[c])).join(','))).join('\r\n');
