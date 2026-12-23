@@ -29,8 +29,8 @@ window.CONFIG = {
   UPI_ID: "", // was "nayan.grems@okhdfcbank"; Razorpay now covers UPI with instant access
   UPI_NAME: "Nayan Dholakia",
   UPI_AMOUNT: "11.00",
-  UPI_CONTACT: "WhatsApp +91 6352740074", // shown to students as where to send proof
-  UPI_WHATSAPP: "916352740074", // country code + number, digits only; adds a "Send proof on WhatsApp" button
+  UPI_CONTACT: "WhatsApp +91 7622045191", // shown to students as where to send proof
+  UPI_WHATSAPP: "917622045191", // country code + number, digits only; adds a "Send proof on WhatsApp" button
   UPI_QR_IMAGE: "upi-qr.jpg", // optional: path to your own QR image (e.g. "upi-qr.png"); leave empty to generate one
   // Optional PayPal for international students. The client id is public by design;
   // the client secret goes only in Supabase secrets. Leave empty to hide PayPal.
