@@ -279,9 +279,10 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
     if (up && email !== $('em2').value.trim().toLowerCase()) { er.textContent = 'The two email addresses do not match.'; return; }
     if (up && !$('sg').value) { er.textContent = 'Please choose what describes you best.'; return; }
     er.textContent = 'Please wait...';
+    $('extra').innerHTML = '';
     if (reset) {
       const r = await sb.auth.resetPasswordForEmail(email, { redirectTo: authRedirect });
-      if (r.error) { er.textContent = r.error.message; return; }
+      if (r.error) { if (!mailProblem(r.error, email, 'reset')) er.textContent = r.error.message; return; }
       er.className = 'err ok'; er.textContent = 'If an account exists for this email, a reset link is on its way. Check your inbox and spam folder.';
       return;
     }
@@ -290,6 +291,7 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
     if (up) r = await sb.auth.signUp({ email, password, options: { emailRedirectTo: authRedirect, data: { full_name: $('nm').value.trim(), segment: $('sg').value, ...signupSource() } } });
     else r = await sb.auth.signInWithPassword({ email, password });
     if (r.error) {
+      if (up && mailProblem(r.error, email, 'signup')) return;
       er.textContent = /not confirmed/i.test(r.error.message) ? 'Please confirm your email first. Click the link we sent you.' : r.error.message;
       if (/not confirmed/i.test(r.error.message)) resendButton(email);
       return;
@@ -306,13 +308,32 @@ function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
     }
   };
 }
+// Supabase could not hand the email to our mail service, or the hourly email limit is used up.
+// Says so plainly and offers WhatsApp, so the visitor is not lost. A failed sign-up saves no
+// account, so pressing Create account again later with the same email is safe.
+function mailProblem(error, email, kind) {
+  if (!/error sending|email rate limit/i.test(error.message || '')) return false;
+  $('err').className = 'err';
+  $('err').textContent = kind === 'signup'
+    ? 'Sorry, we could not send your confirmation email, so your account is not created yet. This is a problem on our side, not with your details. Please try again in a few minutes.'
+    : 'Sorry, we could not send the email just now. This is a problem on our side. Please try again in a few minutes.';
+  if (C.UPI_WHATSAPP) {
+    const what = kind === 'signup' ? 'create my account' : kind === 'reset' ? 'reset my password' : 'confirm my email';
+    const text = `Hi, I tried to ${what} on ${C.COURSE_NAME} but the email could not be sent.\nMy email: ${email}`;
+    let p = $('mailhelp');
+    if (!p) { p = document.createElement('p'); p.id = 'mailhelp'; $('extra').append(p); }
+    p.innerHTML = `<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/${encodeURIComponent(C.UPI_WHATSAPP)}?text=${encodeURIComponent(text)}">Get help on WhatsApp</a>`;
+  }
+  return true;
+}
 function resendButton(email) {
   $('extra').innerHTML = `<p><button type="button" class="sec" id="rs">Resend confirmation email to ${esc(email)}</button></p>`;
   $('rs').onclick = async () => {
     $('rs').disabled = true;
     const r = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: authRedirect } });
     $('err').className = r.error ? 'err' : 'err ok';
-    $('err').textContent = r.error ? r.error.message : 'Sent again. It can take a few minutes to arrive.';
+    if ($('mailhelp')) $('mailhelp').remove();
+    if (!(r.error && mailProblem(r.error, email, 'resend'))) $('err').textContent = r.error ? r.error.message : 'Sent again. It can take a few minutes to arrive.';
     setTimeout(() => { if ($('rs')) $('rs').disabled = false; }, 60000);
   };
 }

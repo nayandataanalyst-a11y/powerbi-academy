@@ -98,7 +98,19 @@ Supabase settings this needs (Authentication):
   (plus `http://localhost:8000/**` for local testing).
 - Supabase's built-in email sender is for testing only and sends just a few emails
   an hour. For real students, set up custom SMTP (Authentication > Emails > SMTP Settings),
-  for example with Resend, Brevo or Zoho Mail.
+  for example with Resend, Brevo or Zoho Mail. The live site uses Brevo.
+
+If sign-up says the confirmation email could not be sent (Supabase: "Error sending
+confirmation email"), Supabase could not hand the email to Brevo. The exact reason is in
+Supabase > Logs > Auth:
+- `535`: wrong Login or SMTP key. Generate a new **SMTP** key in Brevo (not an API key)
+  and save it as the password in Supabase's SMTP Settings.
+- `525`: Brevo is blocking Supabase's IP address. Brevo > Security > Authorized IPs >
+  **Deactivate for SMTP**.
+- `450`: Brevo has not activated, or has paused, the account. Contact Brevo support.
+
+A failed sign-up saves no account, so the student can sign up again with the same email.
+This is separate from `brevo_api_key` in Vault, which only sends notification and guide emails.
 
 ## Demo session price (₹11)
 
