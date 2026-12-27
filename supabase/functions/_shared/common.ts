@@ -65,7 +65,7 @@ export async function loadCourse(db: SupabaseClient, req: Request): Promise<any 
   let id = 1;
   try { const b = await req.clone().json(); if (b && b.course_id !== undefined) id = Number(b.course_id); } catch { /* no body: course 1 */ }
   if (!Number.isInteger(id) || id < 1) return null;
-  const { data } = await db.from("courses").select("id,title,published,price_paise,price_usd").eq("id", id).maybeSingle();
+  const { data } = await db.from("courses").select("*").eq("id", id).maybeSingle();
   return data && data.published ? data : null;
 }
 

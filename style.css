@@ -233,7 +233,7 @@ body header .logo{color:#fff}body header .logo span{color:var(--gold)}
 .plans{max-width:1140px;margin:0 auto;padding:40px 24px 20px;text-align:center}
 .plans h2{color:#fff;font-size:clamp(28px,3.6vw,40px);letter-spacing:-.02em;margin:8px 0 10px}
 .plans-sub{color:var(--grey);margin:0 auto 28px;max-width:640px;line-height:1.55}
-.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;text-align:left;align-items:stretch}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;text-align:left;align-items:stretch;max-width:900px;margin:0 auto}
 .plan{position:relative;display:flex;flex-direction:column;background:linear-gradient(180deg,#0f3b3c,#0b2f30);border:1px solid var(--edge);border-radius:22px;padding:26px 24px 24px;color:var(--grey)}
 .plan.best{border:2px solid var(--cyan);box-shadow:0 24px 60px rgba(75,227,184,.16);background:linear-gradient(180deg,#124645,#0c3233)}
 .plan-tag{align-self:flex-start;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 12px;background:rgba(255,255,255,.08);color:#d9f1ec}

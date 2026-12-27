@@ -1,11 +1,11 @@
-// Segment landing pages: keep campaign tags on the demo links, and send the guide form to the leads table.
+// Segment landing pages: keep campaign tags on the join links, and send the guide form to the leads table.
 (function () {
   const C = window.CONFIG || {}, seg = document.body.dataset.seg, q = new URLSearchParams(location.search);
-  // Demo links keep the visitor's utm tags and add ?seg= so the sign-up form is pre-filled.
+  // Join links keep the visitor's utm tags and add ?seg= so the sign-up form is pre-filled.
   const keep = new URLSearchParams();
   ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref'].forEach(k => { if (q.get(k)) keep.set(k, q.get(k)); });
   keep.set('seg', seg);
-  document.querySelectorAll('a[data-demo]').forEach(a => { a.href = '/?' + keep.toString() + '#/join'; });
+  document.querySelectorAll('a[data-join]').forEach(a => { a.href = '/?' + keep.toString() + '#/join'; });
 
   const f = document.getElementById('lead'); if (!f) return;
   const box = document.getElementById('leadmsg'), btn = f.querySelector('button');
