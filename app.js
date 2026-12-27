@@ -225,7 +225,7 @@ function plansHtml() {
      <a class="btn" href="#/join" data-course="1">Start the demo</a></article>`,
     f && f.TITLE && `<article class="plan best"><span class="plan-tag">${esc(f.NOTE || 'New')}</span><h3>${esc(f.TITLE)}</h3><p class="plan-for">The full Microsoft PL-300 path, taught the business-first way on real-looking company data.</p>
      ${price(f.PRICE_LABEL, f.PRICE_LABEL_INTL, f.REGULAR_PRICE_LABEL, f.REGULAR_PRICE_LABEL_INTL)}
-     ${li(['Module 0 available now, one new module a week', 'Retail and manufacturing practice datasets', 'Homework feedback and 2 timed mock exams', 'Lifetime access to every module', 'Microsoft exam fee is paid separately'])}
+     ${li(['Modules 0 and 1 available now, one new module a week', 'Retail and manufacturing practice datasets', 'Homework feedback and 2 timed mock exams', 'Lifetime access to every module', 'Microsoft exam fee is paid separately'])}
      <a class="btn" href="#/join" data-course="${+f.ID}">Join the founding batch</a></article>`].filter(Boolean);
   return `<section id="plans" class="plans" aria-labelledby="plans-h"><span class="eyebrow">Plans</span><h2 id="plans-h">Pick where you start</h2>
   <p class="plans-sub">One-time payment, no subscription. Pay in ₹ by UPI, card or netbanking in India, or in US$ by Visa or Mastercard from anywhere else.</p>

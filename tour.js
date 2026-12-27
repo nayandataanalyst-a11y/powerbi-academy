@@ -13,7 +13,7 @@
     const rows = [...document.querySelectorAll('#about .release tbody tr')].map(r => [...r.cells].map(c => c.textContent.trim()).concat(!!r.querySelector('.now')));
     const ready = rows.filter(r => r[3]), next = rows.find(r => !r[3]);
     const names = ready.map(r => r[0]);
-    const now = names.length > 1 ? `Modules ${names[0]} to ${names[names.length - 1]} are` : `Module ${names[0] || 0} is`;
+    const now = names.length > 1 ? `Modules ${names[0]} ${names.length > 2 ? 'to' : 'and'} ${names[names.length - 1]} are` : `Module ${names[0] || 0} is`;
     return `${now} ready now.` + (next ? ` Next is Module ${next[0]}, ${next[1]}, planned for ${next[2]}. After that, one new module a week.` : ' The full course is ready.');
   }
   const STOPS = [
