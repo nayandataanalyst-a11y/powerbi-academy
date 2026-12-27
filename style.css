@@ -360,3 +360,38 @@ body .card{background:#0d3436;border-color:var(--edge)}
  button.mini,.btn.mini{min-height:36px;padding:6px 14px}
  .foot a,.policy-links a{display:inline-block;padding:6px 4px}
 }
+
+/* robot tour guide (tour.js) */
+.tour{position:fixed;right:18px;bottom:16px;z-index:40;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:4px;pointer-events:none;animation:tourin .5s ease-out}
+.tour[hidden],.tour-card[hidden],.tour-ring[hidden]{display:none}
+.tour>*{pointer-events:auto}
+@keyframes tourin{from{opacity:0;transform:translateY(40px)}}
+.tour .tour-bot{flex:none;width:136px;padding:0;background:none;border:0;border-radius:18px;box-shadow:none;line-height:0;opacity:1}
+.tour-bot svg{width:100%;height:auto;transform:scaleX(-1);filter:drop-shadow(0 8px 14px rgba(0,0,0,.5))}
+.tour[data-state=fold] .tour-bot{width:64px;height:64px;border-radius:50%;overflow:hidden;background:#0f3b3c;border:2px solid var(--cyan);box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.tour button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.tour-card{position:relative;width:min(350px,calc(100vw - 190px));margin-bottom:14px;padding:18px 20px;background:#f4faf8;color:var(--ink);border-radius:20px 20px 4px 20px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.tour-card h2{font-size:20px;line-height:1.25;margin:0 0 6px;padding-right:30px;outline:none}
+.tour-card p{margin:0 0 14px;font-size:16px;line-height:1.5}
+.tour-card small{display:block;font-size:13px;font-weight:700;color:#14625a;margin-bottom:2px}
+.tour-row{display:flex;gap:8px;flex-wrap:wrap}
+.tour .tour-row button{min-height:44px;padding:9px 20px;font-size:16px;box-shadow:none}
+.tour .tour-row .tour-quiet{background:none;color:var(--ink);border:2px solid #9cc4bd}
+.tour .tour-x{position:absolute;right:6px;top:6px;width:44px;height:44px;padding:0;background:none;color:var(--ink);font-size:26px;font-weight:400;line-height:1;box-shadow:none}
+.tour-ring{position:absolute;z-index:30;border:3px solid var(--cyan);border-radius:22px;box-shadow:0 0 0 200vmax rgba(3,20,21,.6);pointer-events:none}
+.tour g{transform-box:view-box}
+.t-all{transform-origin:215px 462px;animation:tourbob 5s ease-in-out infinite}@keyframes tourbob{50%{transform:translateY(-5px) rotate(.8deg)}}
+.t-head{transform-origin:236px 232px}.t-arm{transform-origin:62px 388px}
+.wave .t-arm{animation:tourarm 1.1s ease-in-out}@keyframes tourarm{25%,65%{transform:rotate(-14deg)}45%{transform:rotate(-4deg)}}
+.wave .t-head{animation:tourhead 1.1s ease-in-out}@keyframes tourhead{40%{transform:rotate(-6deg)}}
+.t-eyes{transform-origin:318px 170px;animation:tourblink 4.2s infinite}@keyframes tourblink{0%,95%,100%{transform:none}97.5%{transform:rotate(18deg) scaleY(.12) rotate(-18deg)}}
+@media (max-width:600px){
+ .tour{left:12px;right:12px;bottom:12px;flex-direction:column;align-items:flex-end;gap:0}
+ .tour .tour-bot{width:84px;margin:0 6px -8px 0}
+ .tour[data-state=fold]{left:auto}.tour[data-state=fold] .tour-bot{width:56px;height:56px;margin:0}
+ .tour-card{width:100%;margin:0;padding:14px 16px;border-radius:18px}
+ .tour-card p{font-size:15px;margin-bottom:12px}
+ .tour[data-state=offer] .tour-bot{width:68px}.tour[data-state=offer] .tour-card{padding:10px 14px}.tour[data-state=offer] p{display:none}
+}
+@media (prefers-reduced-motion:reduce){.tour,.tour g{animation:none!important}}
+@media print{.tour,.tour-ring{display:none!important}}
