@@ -3,10 +3,10 @@
   const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const wait = ms => new Promise(r => setTimeout(r, calm.matches ? 0 : ms));
 
-  // Demo links keep the visitor's campaign tags.
+  // Join links keep the visitor's campaign tags.
   const q = new URLSearchParams(location.search), keep = new URLSearchParams();
   ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'ref'].forEach(k => { if (q.get(k)) keep.set(k, q.get(k)); });
-  if ([...keep].length) document.querySelectorAll('a[data-demo]').forEach(a => { a.href = '../?' + keep + '#/join'; });
+  if ([...keep].length) document.querySelectorAll('a[data-join]').forEach(a => { a.href = '../?' + keep + '#/join'; });
 
   // Hero: once the visitor scrolls, the name and card make way for the projects drifting behind the portrait.
   const hero = $('hero'), roomy = matchMedia('(min-width: 901px)');

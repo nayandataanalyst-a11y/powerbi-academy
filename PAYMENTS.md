@@ -112,13 +112,13 @@ Supabase > Logs > Auth:
 A failed sign-up saves no account, so the student can sign up again with the same email.
 This is separate from `brevo_api_key` in Vault, which only sends notification and guide emails.
 
-## Demo session price (₹11)
+## Free demo session
 
-The site is currently sold as a promotional demo session. To change the price, keep
-these in step:
-- `config.js`: `PRICE_LABEL` (shown), `REGULAR_PRICE_LABEL` (crossed out, `""` hides it),
-  `OFFER_NOTE`, `UPI_AMOUNT` (`"11.00"`), and `SESSION_NAME`.
-- Supabase secret `COURSE_PRICE_PAISE` = `1100` (what Razorpay actually charges).
+The demo (course 1) is free. Run `supabase/migrations/20261228000000_free_demo.sql` once; it adds
+`courses.is_free` and `enrol_free()`, which joins a student without a payment and refuses any
+course that is not marked free. The site promotes only PL-300 (`FEATURED_COURSE` in `config.js`);
+the demo is linked from one FAQ answer and the PL-300 join page. To make any course free or paid
+again, use **Editor > All courses > Settings > Free course** and set its prices there.
 
 ## Training slides (view only)
 
@@ -192,7 +192,7 @@ switching Razorpay or PayPal on, because enrolments are now one row per student 
 Each course can have an **International price in US$** (and an optional crossed-out old
 US$ price) in **Editor > All courses > Settings** (`courses.price_usd`,
 `courses.regular_price_usd`). Run `supabase/migrations/20261221000000_intl_prices.sql` once;
-it adds the column and sets the demo to US$5 and the PL-300 course to US$49 (was US$79).
+it adds the column and sets the PL-300 course to US$49 (later US$79).
 
 - The site guesses the visitor's country from the device's time zone (India =
   `Asia/Kolkata`), then its language. Everyone else sees the US$ price. A
@@ -205,5 +205,5 @@ it adds the column and sets the demo to US$5 and the PL-300 course to US$49 (was
 - `verify-payment` and `razorpay-webhook` enrol only when the payment's amount **and**
   currency match the stored order, so a USD order cannot be settled with a rupee payment.
 - A course with no US$ price is sold in rupees to everyone, as before.
-- `PRICE_LABEL_INTL` in `config.js` is the price shown on the sign-in page to visitors
-  outside India; keep it in step with the demo course's US$ price.
+- `FEATURED_COURSE.PRICE_LABEL_INTL` in `config.js` is the US$ price shown on the public pages;
+  keep it in step with the PL-300 course's US$ price.

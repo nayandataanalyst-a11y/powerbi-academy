@@ -17,6 +17,7 @@ Deno.serve(async (req) => {
 
     const course = await loadCourse(db, req);
     if (!course) return json(req, { error: "This course is not available" }, 404);
+    if (course.is_free) return json(req, { error: "This course is free. Please reload the page and choose Join free." }, 409);
     const { data: enrolled } = await db.from("enrolments").select("user_id").eq("user_id", user.id).eq("course_id", course.id).maybeSingle();
     if (enrolled) return json(req, { error: "You are already enrolled" }, 409);
 

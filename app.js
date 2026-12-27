@@ -57,11 +57,17 @@ async function start() {
   if ($('voices')) $('voices').hidden = !!user && !isVerify();
   if (user && $('pubfoot')) $('pubfoot').remove();
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
-  // #/join (the "Start the demo" buttons) opens the sign-up form and scrolls to it.
+  // #/join (the "Join PL-300" buttons) means the promoted course: a signed-in student goes to
+  // it, a visitor gets the sign-up form and lands on it after signing in.
+  const promoted = C.FEATURED_COURSE && +C.FEATURED_COURSE.ID;
+  if (promoted && location.hash === '#/join') {
+    if (user) history.replaceState(null, '', '#/course/' + promoted);
+    else try { localStorage.setItem('course', String(promoted)); } catch (e) {}
+  }
   // A signed-out visitor who opens #/course/2 gets that course once they sign in, even when
   // the email confirmation link brings them back without the address.
   { const m = location.hash.match(/^#\/course\/(\d+)/); if (!user && m) try { localStorage.setItem('course', m[1]); } catch (e) {} }
-  if (!user) { profile = null; if (location.hash === '#/join') { authView('up'); return $('signin').scrollIntoView(); } return authView(); }
+  if (!user) { profile = null; if (location.hash === '#/join') { authView('up'); return $('signin').scrollIntoView(); } authView(); if (/^#\/course\/\d+/.test(location.hash)) $('signin').scrollIntoView(); return; }
   if (recovering) return newPasswordView();
   const { data: p } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
   profile = p || { full_name: user.email, role: 'student', email: user.email };
@@ -76,7 +82,7 @@ async function start() {
   if (!COURSE || !COURSES.some(c => c.id === COURSE.id)) {
     let saved = 0; try { saved = +localStorage.getItem('course'); } catch (e) {}
     const vis = visibleCourses();
-    setCourse((vis.find(c => c.id === saved) || vis.find(c => MYCOURSES.has(c.id)) || vis[0] || COURSES[0] || {}).id);
+    setCourse((vis.find(c => c.id === saved) || vis.find(c => MYCOURSES.has(c.id)) || vis.find(c => c.id === promoted) || vis[0] || COURSES[0] || {}).id);
   }
   if (!COURSE) { COURSES = [legacyCourse()]; hasCourses = false; COURSE = COURSES[0]; }
   enrolled = MYCOURSES.has(COURSE.id) || profile.role === 'trainer';
@@ -92,7 +98,7 @@ async function start() {
 }
 window.addEventListener('hashchange', () => {
   if (isVerify()) return verifyView(decodeURIComponent(location.hash.split('/')[2] || ''));
-  if (user && profile && enrolled && $('nav-home') && !/^#\/(courses|course\/)/.test(location.hash)) return route();
+  if (user && profile && enrolled && $('nav-home') && !/^#\/(courses|course\/|join$)/.test(location.hash)) return route();
   start();
 });
 
@@ -177,13 +183,14 @@ function route() {
 
 /* ---------- auth ---------- */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
-// The sign-in page can announce a second course (config.js FEATURED_COURSE). Visitors
-// cannot read the courses table before they sign in, so its prices come from config.js.
-// The link remembers the course, so signing in or confirming the email opens it.
-// Sign-in page price card: one row per course, India and outside-India prices side by side.
-// Visitors cannot read the courses table before they sign in, so names and prices come from
-// config.js (the demo course, plus FEATURED_COURSE). Course links remember the course, so
-// signing in or confirming the email opens it.
+// The public home promotes one course (config.js FEATURED_COURSE). Visitors cannot read the
+// courses table before they sign in, so its name and prices come from config.js. Course links
+// remember the course, so signing in or confirming the email opens it.
+// The course named above the sign-in form: the free demo only when the visitor asked for it.
+function signInCourse() {
+  let id = ''; try { id = localStorage.getItem('course') || ''; } catch (e) {}
+  return (id !== '1' && C.FEATURED_COURSE && C.FEATURED_COURSE.TITLE) || C.SESSION_NAME || C.COURSE_NAME;
+}
 // "I am a" choice on the sign-up form: tells the trainer which audience each student comes from.
 function segmentField() {
   const seg = storedSegment(), o = (v, t) => `<option value="${v}"${seg === v ? ' selected' : ''}>${t}</option>`;
@@ -193,15 +200,15 @@ function segmentField() {
 /* ---------- public home: header, hero and plan cards (studio look) ---------- */
 function pubHeader() {
   return `<header class="pub-top">${logo()}<nav aria-label="Sections"><a href="#plans" data-go="plans">Plans</a><a href="#projects" data-go="projects">Projects</a><a href="#trainer" data-go="trainer">Trainer</a><a href="#workshops" data-go="workshops">Workshops</a><a href="#voices" data-go="voices">Reviews</a><a href="#about" data-go="about">FAQ</a></nav>
-  <div class="pub-acts"><a href="#signin" data-go="signin" data-mode="in" class="pub-in">Sign in</a><a class="btn" href="#/join">Start the demo</a></div></header>`;
+  <div class="pub-acts"><a href="#signin" data-go="signin" data-mode="in" class="pub-in">Sign in</a><a class="btn" href="#/join">Join PL-300</a></div></header>`;
 }
 function heroHtml() {
-  const both = [C.PRICE_LABEL, C.PRICE_LABEL_INTL].filter(Boolean).join(' or ');
+  const f = C.FEATURED_COURSE || {}, both = [f.PRICE_LABEL, f.PRICE_LABEL_INTL].filter(Boolean).join(' or ');
   return `<section class="hero" aria-labelledby="hero-h"><div class="hero-copy">
   <span class="eyebrow">Power BI &middot; Microsoft Power Platform &middot; Online</span>
   <h1 id="hero-h">Learn Power BI<br>the <s>button</s><br><span class="nw"><em>business-first</em> way</span></h1>
   <p class="lead">Start from the business problem, then build the dashboard that answers it. Short lessons, real projects and homework reviewed by ${esc(C.TRAINER)}, for learners in India and around the world.</p>
-  <div class="hero-ctas"><a class="btn" href="#/join">Start the demo${both ? ` &middot; ${esc(both)}` : ''}</a><a class="btn ghost" href="#plans" data-go="plans">Compare plans</a></div>
+  <div class="hero-ctas"><a class="btn" href="#/join">Join PL-300${both ? ` &middot; ${esc(both)}` : ''}</a><a class="btn ghost" href="#plans" data-go="plans">See what you get</a></div>
   <ul class="hero-proof"><li><b>10 years</b>with a Microsoft Solutions Partner</li><li><b>25+ clients</b>US, UK, Japan, UAE, India</li><li><b>Verified</b>certificate with a QR code</li></ul>
   </div><div class="hero-art" aria-hidden="true"><div class="hero-glow"></div>
   <div class="hero-screen"><img src="projects/img/retail.jpg" alt="" width="960" height="540"></div>
@@ -215,14 +222,10 @@ function plansHtml() {
   const price = (inr, usd, oldInr, oldUsd) => `<div class="plan-price"><div><b>${esc(inr)}</b><span>in India</span></div><div><b>${esc(usd)}</b><span>outside India</span></div></div>${oldInr ? `<p class="plan-later">Price later: ${esc(oldInr)} or ${esc(oldUsd)}</p>` : ''}`;
   const li = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
   const cards = [
-    `<article class="plan"><span class="plan-tag">Free</span><h3>Starter guides</h3><p class="plan-for">See how the business-first method works before you pay anything.</p>
+    `<article class="plan"><span class="plan-tag">Free</span><h3>Starter guides</h3><p class="plan-for">See how the business-first method works before you join.</p>
      <div class="plan-price"><div><b>Free</b><span>everywhere</span></div></div>
      ${li(['Power BI fresher kit (PDF)', 'Business departments 101 (PDF)', 'Report automation checklist (PDF)', 'Free lessons on YouTube'])}
      <a class="btn ghost" href="students/">Get the free guides</a></article>`,
-    C.PRICE_LABEL && `<article class="plan"><span class="plan-tag">Demo session</span><h3>${esc(C.DEMO_TITLE || 'Power BI Business-First Demo')}</h3><p class="plan-for">Try the course style in one sitting: understand the business before you open Power BI.</p>
-     ${price(C.PRICE_LABEL, C.PRICE_LABEL_INTL)}
-     ${li(['Short video lessons', 'Interactive training slides', 'Homework reviewed by your trainer', 'Final quiz and verifiable certificate'])}
-     <a class="btn" href="#/join" data-course="1">Start the demo</a></article>`,
     f && f.TITLE && `<article class="plan best"><span class="plan-tag">${esc(f.NOTE || 'New')}</span><h3>${esc(f.TITLE)}</h3><p class="plan-for">The full Microsoft PL-300 path, taught the business-first way on real-looking company data.</p>
      ${price(f.PRICE_LABEL, f.PRICE_LABEL_INTL, f.REGULAR_PRICE_LABEL, f.REGULAR_PRICE_LABEL_INTL)}
      ${li(['Modules 0 and 1 available now, one new module a week', 'Retail and manufacturing practice datasets', 'Homework feedback and 2 timed mock exams', 'Lifetime access to every module', 'Microsoft exam fee is paid separately'])}
@@ -245,7 +248,7 @@ function bindPublic() {
     if (a.dataset.mode && ($('em2') || !$('pw'))) authView(a.dataset.mode);
     $(a.dataset.go).scrollIntoView({ behavior: 'smooth' });
   });
-  // A second "Start the demo" click keeps the same address, so no hashchange: open the form here.
+  // A second "Join" click keeps the same address, so no hashchange: open the form here.
   document.querySelectorAll('a[href="#/join"]').forEach(a => a.addEventListener('click', e => {
     if (location.hash !== '#/join') return;
     e.preventDefault(); if (!$('em2')) authView('up'); $('signin').scrollIntoView({ behavior: 'smooth' });
@@ -256,7 +259,7 @@ function bindPublic() {
 }
 function authView(mode = 'in', note = '', prefill = '', noteOk = true) {
   const up = mode === 'up', reset = mode === 'reset';
-  $('app').innerHTML = `${pubHeader()}${heroHtml()}${plansHtml()}<main id="signin"><div class="auth card"><span class="eyebrow">${up ? 'New student' : reset ? 'Password help' : 'Welcome back'}</span><h2>${up ? 'Create your account' : reset ? 'Reset your password' : 'Sign in'}</h2><p class="sub" style="margin-bottom:6px">${esc(SITE_NAME())}</p>${trainerBadge()}
+  $('app').innerHTML = `${pubHeader()}${heroHtml()}${plansHtml()}<main id="signin"><div class="auth card"><span class="eyebrow">${up ? 'New student' : reset ? 'Password help' : 'Welcome back'}</span><h2>${up ? 'Create your account' : reset ? 'Reset your password' : 'Sign in'}</h2><p class="sub" style="margin-bottom:6px">${esc(signInCourse())}</p>${trainerBadge()}
   <form id="f">${up?'<label>Full name</label><input id="nm" required autocomplete="name">' + segmentField():''}
   <label>Email</label><input id="em" type="email" required autocomplete="email">
   ${up?'<label>Confirm email</label><input id="em2" type="email" required autocomplete="off">':''}
@@ -373,8 +376,10 @@ async function callFn(name, body) {
   return data;
 }
 async function enrolView(note = '') {
-  const [{ data: outline }] = await Promise.all([sb.rpc('course_outline', courseArg()), autoApplyRef()]);
-  const free = freeWithCode();
+  // A free course has no payment step. A friend's referral code is kept for the first paid course.
+  const noPay = !!cf('is_free');
+  const [{ data: outline }] = await Promise.all([sb.rpc('course_outline', courseArg()), noPay ? null : autoApplyRef()]);
+  const free = freeWithCode(), demo = !noPay && COURSES.find(c => c.is_free && c.published);
   $('app').innerHTML = `<header>${logo()}<nav></nav>
   <div class="who">${visibleCourses().length > 1 ? '<a href="#/courses">All courses</a> &nbsp;' : ''}${esc(profile.full_name || profile.email)} &nbsp;<button class="sec" style="padding:5px 14px;font-size:13px" id="out">Sign out</button></div></header>
   <main><h1>Join the ${esc(SITE_NAME())}</h1><p class="sub" style="margin-bottom:8px">${esc(cf('subtitle') || C.COURSE_NAME)}</p>${trainerBadge()}
@@ -382,20 +387,23 @@ async function enrolView(note = '') {
   <div class="card"><h2>What you get</h2><ul>${(outline || []).map(l => `<li>${esc(l.title)} <small class="sub">(${l.mins} min)</small></li>`).join('')}
   <li>The full interactive training slides, viewable inside the portal</li><li>Final quiz with instant feedback</li><li>Homework review by your trainer</li><li>Certificate of completion</li></ul>
   <div class="err ${note ? 'ok' : ''}" id="perr">${esc(note)}</div></div>
-  ${couponCardHtml()}
+  ${noPay ? `<div class="card"><h2>Join free</h2><p class="sub">No payment and no card needed.</p><button id="joinfree">Join free</button><div class="err" id="jerr"></div></div>
+  <p class="sub" style="font-size:13px">By joining you agree to our <a href="terms.html" target="_blank">Terms &amp; Conditions</a>. Questions? <a href="contact.html" target="_blank">Contact us</a>.</p>` : `${couponCardHtml()}
   ${C.RAZORPAY_ENABLED !== false ? `<div class="card"><h2>Pay online</h2>${currencySwitch()}${codePriceTag()}<p class="sub">One-time payment &middot; instant access</p>
   ${free ? '<p class="sub">Your code makes this course free. Use the "Join free" button above.</p>' : `<button id="pay">${inUsd() ? 'Pay by card in US$' : 'Pay with UPI, card or netbanking'}</button>`}
   <p class="sub" style="font-size:13px">Processed securely by Razorpay. ${inUsd()
     ? 'International Visa and Mastercard cards are accepted, charged in US dollars.'
     : (usdOk(cf('price_usd')) ? 'Outside India? Choose US$ above to pay the international price by card.' : 'Outside India? International Visa and Mastercard cards are accepted: you are charged in Indian rupees and your bank converts it.')}</p></div>` : ''}
   ${C.UPI_ID ? upiCard() : ''}
-  ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(usdOk(cf('price_usd')) ? usdLabel(cf('price_usd')) : C.PRICE_LABEL_INTL)}</b> <small class="sub">one-time payment</small></p>
+  ${C.PAYPAL_CLIENT_ID ? `<div class="card"><h2>International students</h2><p style="font-size:22px"><b>${esc(usdOk(cf('price_usd')) ? usdLabel(cf('price_usd')) : cf('price_label'))}</b> <small class="sub">one-time payment</small></p>
   <div id="ppb" style="max-width:360px"><p class="sub">Loading PayPal...</p></div>
   <p class="sub" style="font-size:13px">Processed securely by PayPal.</p></div>` : ''}
+  ${demo ? `<p class="sub" style="font-size:13px">Want to see how the lessons work first? <a href="#/course/${demo.id}">Open the free demo session</a>.</p>` : ''}
   <p><button class="sec" id="chk">I have already paid</button></p>
   <p class="sub" style="font-size:13px">Your card and bank details go straight to the payment provider and never touch this site.</p>
-  <p class="sub" style="font-size:13px">By paying you agree to our <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and <a href="refund.html" target="_blank">Refund &amp; Cancellation Policy</a>. Access is delivered online (<a href="shipping.html" target="_blank">Delivery Policy</a>). Questions? <a href="contact.html" target="_blank">Contact us</a>.</p></main>${footer()}`;
+  <p class="sub" style="font-size:13px">By paying you agree to our <a href="terms.html" target="_blank">Terms &amp; Conditions</a> and <a href="refund.html" target="_blank">Refund &amp; Cancellation Policy</a>. Access is delivered online (<a href="shipping.html" target="_blank">Delivery Policy</a>). Questions? <a href="contact.html" target="_blank">Contact us</a>.</p>`}</main>${footer()}`;
   $('out').onclick = async () => { await sb.auth.signOut(); };
+  if (noPay) { $('joinfree').onclick = joinFree; return; }
   $('chk').onclick = checkPaid;
   autoCheckPaid();
   if ($('pay')) $('pay').onclick = startPayment;
@@ -403,6 +411,13 @@ async function enrolView(note = '') {
   bindCoupon(() => enrolView());
   if (C.UPI_ID) upiQr();
   if (C.PAYPAL_CLIENT_ID) paypalButtons();
+}
+// The database allows this only for a published course marked free.
+async function joinFree() {
+  const er = $('jerr'); $('joinfree').disabled = true; er.className = 'err ok'; er.textContent = 'Joining...';
+  const { error } = await sb.rpc('enrol_free', { p_course: COURSE.id });
+  if (error) { $('joinfree').disabled = false; er.className = 'err'; er.textContent = error.message; return; }
+  history.replaceState(null, '', '#/home'); start();
 }
 function upiLink(prefix = 'upi://pay') {
   const p = new URLSearchParams({ pa: C.UPI_ID, pn: C.UPI_NAME || C.TRAINER, am: cf('upi_amount') || C.UPI_AMOUNT, cu: 'INR', tn: SITE_NAME().slice(0, 50) });
@@ -667,7 +682,7 @@ async function trainerView() {
     const best = at.length ? Math.max(...at.map(x => x.score)) : null;
     const e = enr(s.id);
     const seen = ((sp.data || []).find(x => x.user_id === s.id)?.seen || []).filter(n => n <= slidesTotal).length;
-    const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
+    const access = e ? (e.source !== 'manual' ? (e.source === 'paypal' ? 'Paid (PayPal)' : e.source === 'free' ? 'Joined free' : 'Paid') : `Free <a href="#" class="rv" data-u="${s.id}">remove</a>`) : `<a href="#" class="gv" data-u="${s.id}">Give free access</a>`;
     return `<tr><td>${esc(s.full_name || '-')}</td><td>${esc(s.email)}</td><td>${access}</td>${hasCourses ? `<td>${e ? batchSelect(e, s.id) : '-'}</td>` : ''}<td>${done} / ${LESSONS.length}</td>${slidesTotal ? `<td>${seen} / ${slidesTotal}</td>` : ''}<td>${at.length}</td><td>${best === null ? '-' : best + ' / ' + at[0].total}</td><td>${at.length ? fmt(at[0].finished_at) : '-'}</td></tr>`;
   }).join('');
   const name = id => esc(p.data.find(x => x.id === id)?.full_name || p.data.find(x => x.id === id)?.email || '-');
@@ -1133,7 +1148,7 @@ function upgradeCard() {
 function reviewCard() {
   if (!C.LINKEDIN_URL && !C.YOUTUBE_URL && !C.INSTAGRAM_URL) return '';
   return `<div class="card review"><h2>Connect and share your review</h2>
-  <p>Did this demo session help you think business-first? Connect with ${esc(C.TRAINER)} on LinkedIn and share a short review of what you learned, or leave a comment on YouTube. Your feedback helps other learners find the course.</p>
+  <p>Did this course help you think business-first? Connect with ${esc(C.TRAINER)} on LinkedIn and share a short review of what you learned, or leave a comment on YouTube. Your feedback helps other learners find the course.</p>
   <p style="display:flex;gap:10px;flex-wrap:wrap">${trainerLinks()}</p></div>`;
 }
 function confetti() {

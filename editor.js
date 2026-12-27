@@ -67,7 +67,7 @@ function coursesCard() {
 async function courseEditor(id) {
   shell('editor', '<p class="sub">Loading...</p>');
   const c = id ? COURSES.find(x => x.id === id) : { title: '', subtitle: '', description: '', price_label: '', regular_price_label: '', offer_note: '', upi_amount: '', price_paise: null, price_usd: null, published: false,
-    ...(COURSES.some(x => 'regular_price_usd' in x) ? { regular_price_usd: null } : {}) };
+    ...(COURSES.some(x => 'regular_price_usd' in x) ? { regular_price_usd: null } : {}), ...(COURSES.some(x => 'is_free' in x) ? { is_free: false } : {}) };
   if (!c) return editorHome('That course no longer exists.');
   const f = (k, label, extra = '') => `<label>${label}</label><input id="c_${k}" value="${esc(c[k] ?? '')}" ${extra}>`;
   emain().innerHTML = `<p><a href="#/editor">&lsaquo; Back to the editor</a></p><h1>${id ? 'Course settings' : 'New course'}</h1>
@@ -84,6 +84,7 @@ async function courseEditor(id) {
   <p class="sub" style="font-size:13px">Visitors outside India see this US$ price and pay it by card through Razorpay (and PayPal, if it is on). Leave it empty and they pay the rupee price.</p>
   <div style="display:flex;gap:12px;flex-wrap:wrap"><div style="flex:1;min-width:180px">${f('price_usd', 'International price in US$', 'placeholder="49.00"')}</div>
   ${'regular_price_usd' in c ? `<div style="flex:1;min-width:180px">${f('regular_price_usd', 'US$ price after the offer ends (optional)', 'placeholder="79.00"')}</div>` : ''}</div>
+  ${'is_free' in c ? `<label class="check"><input type="checkbox" id="c_free" ${c.is_free ? 'checked' : ''}> Free course (students join with one click, prices above are ignored)</label>` : ''}
   <label class="check"><input type="checkbox" id="c_pub" ${c.published ? 'checked' : ''}> Published (students can see and join it)</label>
   <div class="err" id="cerr"></div><div class="row"><span><button id="csave">Save</button> <a class="btn sec" href="#/editor">Cancel</a></span></div></div>`;
   $('csave').onclick = async () => {
@@ -98,6 +99,10 @@ async function courseEditor(id) {
       regular_price_label: v('regular_price_label'), offer_note: v('offer_note'), upi_amount: upi ? (+upi).toFixed(2) : '',
       price_paise: rupees ? Math.round(+rupees * 100) : null, price_usd: usd || null, published: $('c_pub').checked };
     if (oldUsd !== null) row.regular_price_usd = oldUsd || null;
+    if ($('c_free')) {
+      row.is_free = $('c_free').checked;
+      if (row.is_free) Object.assign(row, { price_label: 'Free', regular_price_label: '', offer_note: '', upi_amount: '', price_paise: null, price_usd: null }, oldUsd !== null ? { regular_price_usd: null } : {});
+    }
     $('csave').disabled = true;
     const r = id ? await sb.from('courses').update(row).eq('id', id).select().maybeSingle()
                  : await sb.from('courses').insert({ ...row, position: Math.max(0, ...COURSES.map(x => x.position)) + 1 }).select().maybeSingle();
