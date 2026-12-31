@@ -120,7 +120,7 @@ const logo = () => `<a class="logo" href="#/home" aria-label="Jayvani BI Academy
 const SITE_NAME = () => (COURSE && COURSE.title) || C.SESSION_NAME || C.COURSE_NAME;
 const cf = k => COURSE ? (COURSE[k] ?? '') : '';
 function trainerBadge() {
-  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Power Platform Solution Architect &amp; Trainer<br>Your trainer</small></div></div>`;
+  return `<div class="trainer">${C.TRAINER_PHOTO ? `<img src="${esc(C.TRAINER_PHOTO)}" alt="${esc(C.TRAINER)}" width="56" height="56">` : ''}<div><b>${esc(C.TRAINER)}</b><br><small>Power Platform Expert &amp; Trainer</small></div></div>`;
 }
 function trainerLinks(cls = 'btn sec') {
   return [C.LINKEDIN_URL && `<a class="${cls}" target="_blank" rel="noopener" href="${esc(C.LINKEDIN_URL)}">Connect on LinkedIn</a>`,
@@ -213,7 +213,7 @@ function heroHtml() {
   </div><div class="hero-art" aria-hidden="true"><div class="hero-glow"></div>
   <div class="hero-screen"><img src="projects/img/retail.jpg" alt="" width="960" height="540"></div>
   <span class="hero-chip c1">Net sales +15.9%</span><span class="hero-chip c2">Business question first</span>
-  <img class="hero-pres" src="img/nayan-studio.webp" alt="" width="602" height="335"></div></section>`;
+  <img class="hero-pres" src="img/robot-presenter.webp" alt="" width="548" height="640"></div></section>`;
 }
 // Plan cards. Prices come from config.js (keep them in step with the course settings);
 // both prices are always shown, so visitors in and outside India see what they pay.

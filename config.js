@@ -6,7 +6,7 @@ window.CONFIG = {
   COURSE_NAME: "Jayvani BI Academy",
   SESSION_NAME: "Power BI Business-First Demo Session",
   TRAINER: "Nayan Dholakia",
-  TRAINER_PHOTO: "img/trainer.jpg", // shown on the sign-in and enrol pages; "" hides it
+  TRAINER_PHOTO: "", // optional photo path for the sign-in and enrol pages; "" shows the name only
   // The public address of the site, used in the certificate QR code and verify link.
   SITE_URL: "https://jayvanibiacademy.com/",
   // Trainer links shown in the footer and on the certificate page.
